@@ -14,16 +14,222 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      exploration_results: {
+        Row: {
+          confidence: number | null
+          created_at: string
+          data: Json
+          exploration_id: string
+          id: string
+          kind: string
+          summary: string | null
+          user_id: string
+        }
+        Insert: {
+          confidence?: number | null
+          created_at?: string
+          data?: Json
+          exploration_id: string
+          id?: string
+          kind: string
+          summary?: string | null
+          user_id: string
+        }
+        Update: {
+          confidence?: number | null
+          created_at?: string
+          data?: Json
+          exploration_id?: string
+          id?: string
+          kind?: string
+          summary?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exploration_results_exploration_id_fkey"
+            columns: ["exploration_id"]
+            isOneToOne: false
+            referencedRelation: "explorations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      explorations: {
+        Row: {
+          code: string
+          country: string | null
+          created_at: string
+          id: string
+          latitude: number
+          longitude: number
+          notes: string | null
+          radius_km: number
+          region: string | null
+          site: string | null
+          status: string
+          title: string
+          tool: Database["public"]["Enums"]["tool_type"]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          code: string
+          country?: string | null
+          created_at?: string
+          id?: string
+          latitude: number
+          longitude: number
+          notes?: string | null
+          radius_km?: number
+          region?: string | null
+          site?: string | null
+          status?: string
+          title: string
+          tool: Database["public"]["Enums"]["tool_type"]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          code?: string
+          country?: string | null
+          created_at?: string
+          id?: string
+          latitude?: number
+          longitude?: number
+          notes?: string | null
+          radius_km?: number
+          region?: string | null
+          site?: string | null
+          status?: string
+          title?: string
+          tool?: Database["public"]["Enums"]["tool_type"]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      notifications: {
+        Row: {
+          body: string | null
+          created_at: string
+          id: string
+          read: boolean
+          title: string
+          user_id: string
+        }
+        Insert: {
+          body?: string | null
+          created_at?: string
+          id?: string
+          read?: boolean
+          title: string
+          user_id: string
+        }
+        Update: {
+          body?: string | null
+          created_at?: string
+          id?: string
+          read?: boolean
+          title?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          email: string | null
+          full_name: string | null
+          id: string
+          locale: string
+          updated_at: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          email?: string | null
+          full_name?: string | null
+          id: string
+          locale?: string
+          updated_at?: string
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          email?: string | null
+          full_name?: string | null
+          id?: string
+          locale?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      seo_settings: {
+        Row: {
+          id: boolean
+          keywords: string
+          robots: string
+          site_description: string
+          site_title: string
+          updated_at: string
+        }
+        Insert: {
+          id?: boolean
+          keywords?: string
+          robots?: string
+          site_description?: string
+          site_title?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          keywords?: string
+          robots?: string
+          site_description?: string
+          site_title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "moderator" | "user"
+      tool_type: "groundwater" | "minerals" | "energy" | "archaeology"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +356,9 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "moderator", "user"],
+      tool_type: ["groundwater", "minerals", "energy", "archaeology"],
+    },
   },
 } as const

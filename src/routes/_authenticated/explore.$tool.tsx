@@ -108,7 +108,7 @@ function ExplorePage() {
       kind: toolType,
       confidence: result.confidence,
       summary: ar ? result.summaryAr : result.summaryEn,
-      data: result as unknown as Record<string, unknown>,
+      data: JSON.parse(JSON.stringify(result)),
     });
     setSaving(false);
     if (rErr) {

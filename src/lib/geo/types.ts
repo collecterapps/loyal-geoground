@@ -35,6 +35,6 @@ export type AnalysisResult = {
   recommendationsAr: string[];
   recommendationsEn: string[];
   sources: { name: string; status: "ok" | "unavailable"; detail?: string | undefined }[];
-  raw: Record<string, unknown>;
+  raw: Record<string, string | number | boolean | null | Record<string, string | number | boolean | null | undefined> | undefined>;
   generatedAt: string;
 };

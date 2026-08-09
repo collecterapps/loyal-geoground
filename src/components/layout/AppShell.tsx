@@ -31,10 +31,10 @@ import { PwaInstallButton } from "@/components/PwaInstallButton";
 import { cn } from "@/lib/utils";
 
 const toolLinks = [
-  { to: "/explore/groundwater", key: "groundwater", icon: Droplets },
-  { to: "/explore/minerals", key: "minerals", icon: Gem },
-  { to: "/explore/energy", key: "energy", icon: Flame },
-  { to: "/explore/archaeology", key: "archaeology", icon: Landmark },
+  { tool: "groundwater", key: "groundwater", icon: Droplets },
+  { tool: "minerals", key: "minerals", icon: Gem },
+  { tool: "energy", key: "energy", icon: Flame },
+  { tool: "archaeology", key: "archaeology", icon: Landmark },
 ] as const;
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -96,8 +96,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <p className="px-3 pt-2 pb-1 text-xs font-semibold text-muted-foreground">{t("tools")}</p>
                 {toolLinks.map((l) => (
                   <Link
-                    key={l.to}
-                    to={l.to}
+                    key={l.tool}
+                    to="/explore/$tool"
+                    params={{ tool: l.tool }}
                     onClick={() => setMenuOpen(false)}
                     className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-accent"
                   >

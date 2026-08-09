@@ -40,7 +40,7 @@ function AuthPage() {
     setLoading(true);
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     setLoading(false);
-    if (error) return toast.error(ar ? "فشل تسجيل الدخول: بيانات غير صحيحة" : `Sign in failed: ${error.message}`);
+    if (error) { toast.error(ar ? "فشل تسجيل الدخول: بيانات غير صحيحة" : `Sign in failed: ${error.message}`); return; }
     toast.success(ar ? "تم تسجيل الدخول بنجاح" : "Signed in successfully");
     navigate({ to: "/", replace: true });
   };
@@ -54,7 +54,7 @@ function AuthPage() {
       options: { emailRedirectTo: window.location.origin, data: { full_name: fullName } },
     });
     setLoading(false);
-    if (error) return toast.error(ar ? `تعذر إنشاء الحساب: ${error.message}` : `Sign up failed: ${error.message}`);
+    if (error) { toast.error(ar ? `تعذر إنشاء الحساب: ${error.message}` : `Sign up failed: ${error.message}`); return; }
     if (data.session) {
       toast.success(ar ? "تم إنشاء الحساب" : "Account created");
       navigate({ to: "/", replace: true });
@@ -70,14 +70,14 @@ function AuthPage() {
       redirectTo: `${window.location.origin}/reset-password`,
     });
     setLoading(false);
-    if (error) return toast.error(ar ? `تعذر إرسال الرابط: ${error.message}` : `Failed: ${error.message}`);
+    if (error) { toast.error(ar ? `تعذر إرسال الرابط: ${error.message}` : `Failed: ${error.message}`); return; }
     toast.success(ar ? "تم إرسال رابط إعادة التعيين إلى بريدك" : "Reset link sent to your email");
     setResetMode(false);
   };
 
   const google = async () => {
     const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin });
-    if (result.error) return toast.error(ar ? "تعذر تسجيل الدخول عبر Google" : "Google sign-in failed");
+    if (result.error) { toast.error(ar ? "تعذر تسجيل الدخول عبر Google" : "Google sign-in failed"); return; }
     if (result.redirected) return;
     navigate({ to: "/", replace: true });
   };

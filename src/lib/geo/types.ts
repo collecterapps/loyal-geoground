@@ -20,6 +20,13 @@ export type TargetZone = {
   depthMaxM?: number | undefined;
 };
 
+export type RawBundle = {
+  terrain: Record<string, number | number[]>;
+  climate: Record<string, number>;
+  spectral: Record<string, string | number | boolean | undefined>;
+  dem: { n: number; spacingM: number };
+};
+
 export type AnalysisResult = {
   tool: ToolType;
   latitude: number;
@@ -35,6 +42,6 @@ export type AnalysisResult = {
   recommendationsAr: string[];
   recommendationsEn: string[];
   sources: { name: string; status: "ok" | "unavailable"; detail?: string | undefined }[];
-  raw: Record<string, string | number | boolean | null | Record<string, string | number | boolean | null | undefined> | undefined>;
+  raw: RawBundle;
   generatedAt: string;
 };

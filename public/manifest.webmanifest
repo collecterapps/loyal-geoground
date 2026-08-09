@@ -1,0 +1,12 @@
+{
+  "name": "Loyal GeoGround",
+  "short_name": "GeoGround",
+  "description": "منصة المسح عبر الأقمار الصناعية واستكشاف المياه الجوفية والمعادن ومصادر الطاقة",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fbff",
+  "theme_color": "#0ea5e9",
+  "dir": "auto",
+  "lang": "ar",
+  "icons": [{ "src": "/favicon.ico", "sizes": "48x48", "type": "image/x-icon" }]
+}

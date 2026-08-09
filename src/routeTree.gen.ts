@@ -17,6 +17,7 @@ import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticated/reports'
 import { Route as AuthenticatedStatsRouteImport } from './routes/_authenticated/stats'
+import { Route as AuthenticatedExplorationIdRouteImport } from './routes/_authenticated/exploration.$id'
 import { Route as AuthenticatedExploreToolRouteImport } from './routes/_authenticated/explore.$tool'
 
 const IndexRoute = IndexRouteImport.update({
@@ -58,6 +59,12 @@ const AuthenticatedStatsRoute = AuthenticatedStatsRouteImport.update({
   path: '/stats',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedExplorationIdRoute =
+  AuthenticatedExplorationIdRouteImport.update({
+    id: '/exploration/$id',
+    path: '/exploration/$id',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedExploreToolRoute =
   AuthenticatedExploreToolRouteImport.update({
     id: '/explore/$tool',
@@ -73,6 +80,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/reports': typeof AuthenticatedReportsRoute
   '/stats': typeof AuthenticatedStatsRoute
+  '/exploration/$id': typeof AuthenticatedExplorationIdRoute
   '/explore/$tool': typeof AuthenticatedExploreToolRoute
 }
 export interface FileRoutesByTo {
@@ -83,6 +91,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/reports': typeof AuthenticatedReportsRoute
   '/stats': typeof AuthenticatedStatsRoute
+  '/exploration/$id': typeof AuthenticatedExplorationIdRoute
   '/explore/$tool': typeof AuthenticatedExploreToolRoute
 }
 export interface FileRoutesById {
@@ -95,6 +104,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/reports': typeof AuthenticatedReportsRoute
   '/_authenticated/stats': typeof AuthenticatedStatsRoute
+  '/_authenticated/exploration/$id': typeof AuthenticatedExplorationIdRoute
   '/_authenticated/explore/$tool': typeof AuthenticatedExploreToolRoute
 }
 export interface FileRouteTypes {
@@ -107,6 +117,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/reports'
     | '/stats'
+    | '/exploration/$id'
     | '/explore/$tool'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -117,6 +128,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/reports'
     | '/stats'
+    | '/exploration/$id'
     | '/explore/$tool'
   id:
     | '__root__'
@@ -128,6 +140,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/_authenticated/reports'
     | '/_authenticated/stats'
+    | '/_authenticated/exploration/$id'
     | '/_authenticated/explore/$tool'
   fileRoutesById: FileRoutesById
 }
@@ -196,6 +209,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedStatsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/exploration/$id': {
+      id: '/_authenticated/exploration/$id'
+      path: '/exploration/$id'
+      fullPath: '/exploration/$id'
+      preLoaderRoute: typeof AuthenticatedExplorationIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/explore/$tool': {
       id: '/_authenticated/explore/$tool'
       path: '/explore/$tool'
@@ -211,6 +231,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedReportsRoute: typeof AuthenticatedReportsRoute
   AuthenticatedStatsRoute: typeof AuthenticatedStatsRoute
+  AuthenticatedExplorationIdRoute: typeof AuthenticatedExplorationIdRoute
   AuthenticatedExploreToolRoute: typeof AuthenticatedExploreToolRoute
 }
 
@@ -219,6 +240,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedReportsRoute: AuthenticatedReportsRoute,
   AuthenticatedStatsRoute: AuthenticatedStatsRoute,
+  AuthenticatedExplorationIdRoute: AuthenticatedExplorationIdRoute,
   AuthenticatedExploreToolRoute: AuthenticatedExploreToolRoute,
 }
 

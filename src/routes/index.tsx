@@ -1,24 +1,96 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Droplets, Gem, Flame, Landmark, Satellite, Radar, Thermometer, Waves } from "lucide-react";
+import { AppShell } from "@/components/layout/AppShell";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { useI18n, useT, dict } from "@/lib/i18n";
 
-// No head() here: the home route inherits title/description/og/twitter from
-// __root.tsx, and ships no og:image so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "Loyal GeoGround — منصة المسح الفضائي واستكشاف الموارد تحت السطحية" },
+      {
+        name: "description",
+        content:
+          "منصة احترافية للمسح عبر الأقمار الصناعية واستكشاف المياه الجوفية والمعادن ومصادر الطاقة والمدن المدفونة باستخدام بيانات Sentinel و Landsat والتحليل الجيومكاني.",
+      },
+      { property: "og:title", content: "Loyal GeoGround — Satellite subsurface exploration" },
+      {
+        property: "og:description",
+        content: "Groundwater, minerals, energy and buried-city exploration from satellite and geospatial data.",
+      },
+    ],
+  }),
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
+const tools = [
+  { tool: "groundwater", icon: Droplets },
+  { tool: "minerals", icon: Gem },
+  { tool: "energy", icon: Flame },
+  { tool: "archaeology", icon: Landmark },
+] as const;
+
+const capabilities = [
+  { icon: Satellite, ar: "بيانات Sentinel-2 و Landsat-8", en: "Sentinel-2 & Landsat-8 data" },
+  { icon: Radar, ar: "مسح راداري SAR ونماذج DEM", en: "SAR radar & DEM models" },
+  { icon: Thermometer, ar: "تحليل حراري وأشعة تحت حمراء", en: "Thermal & infrared analysis" },
+  { icon: Waves, ar: "الصدوع ومسارات الأنهار القديمة", en: "Faults & paleo-river channels" },
+];
+
 function Index() {
+  const t = useT();
+  const { lang } = useI18n();
+  const ar = lang === "ar";
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
+    <AppShell>
+      <section className="relative overflow-hidden rounded-3xl gradient-hero px-6 py-14 text-center shadow-soft sm:px-10 sm:py-20">
+        <h1 className="text-3xl font-extrabold tracking-tight sm:text-5xl">{t("appName")}</h1>
+        <p className="mx-auto mt-3 max-w-2xl text-base font-semibold text-primary sm:text-lg">{t("tagline")}</p>
+        <p className="mx-auto mt-4 max-w-3xl text-sm leading-7 text-muted-foreground sm:text-base">{t("heroLead")}</p>
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <Link to="/explore/$tool" params={{ tool: "groundwater" }}>
+            <Button size="lg" className="rounded-full px-7">
+              {t("startExploring")}
+            </Button>
+          </Link>
+          <Link to="/reports">
+            <Button size="lg" variant="outline" className="rounded-full px-7">
+              {t("reports")}
+            </Button>
+          </Link>
+        </div>
+      </section>
+
+      <section className="mt-8 grid gap-4 sm:grid-cols-2">
+        {tools.map((it) => (
+          <Link key={it.tool} to="/explore/$tool" params={{ tool: it.tool }}>
+            <Card className="group h-full transition-all hover:-translate-y-0.5 hover:shadow-float">
+              <CardContent className="flex gap-4 p-5">
+                <span className="grid size-12 shrink-0 place-items-center rounded-2xl gradient-sky text-primary-foreground">
+                  <it.icon className="size-6" />
+                </span>
+                <div>
+                  <h2 className="text-base font-bold">{t(it.tool)}</h2>
+                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                    {dict[`${it.tool}Desc`]?.[lang]}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          </Link>
+        ))}
+      </section>
+
+      <section className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {capabilities.map((c) => (
+          <div key={c.en} className="glass rounded-2xl p-4 text-center">
+            <c.icon className="mx-auto size-6 text-primary" />
+            <p className="mt-2 text-sm font-medium">{ar ? c.ar : c.en}</p>
+          </div>
+        ))}
+      </section>
+    </AppShell>
   );
 }

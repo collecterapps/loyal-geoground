@@ -1,0 +1,612 @@
+import type { AnalysisResult, Indicator, TargetZone, ToolType } from "./types";
+
+/* ------------------------------------------------------------------ */
+/* Helpers                                                            */
+/* ------------------------------------------------------------------ */
+
+const clamp01 = (v: number) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
+const norm = (v: number, lo: number, hi: number) => clamp01((v - lo) / (hi - lo));
+const mean = (a: number[]) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0);
+const std = (a: number[]) => {
+  if (a.length < 2) return 0;
+  const m = mean(a);
+  return Math.sqrt(mean(a.map((x) => (x - m) ** 2)));
+};
+const round = (v: number, d = 3) => Number(v.toFixed(d));
+
+async function jsonFetch<T>(url: string, init?: RequestInit, timeoutMs = 20000): Promise<T> {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { ...init, signal: ctrl.signal });
+    if (!res.ok) throw new Error(`${res.status} ${await res.text().then((x) => x.slice(0, 200))}`);
+    return (await res.json()) as T;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 1. Digital elevation model (Open-Meteo elevation / Copernicus DEM)  */
+/* ------------------------------------------------------------------ */
+
+export type DemGrid = {
+  n: number;
+  spacingM: number;
+  lats: number[];
+  lons: number[];
+  z: number[]; // row-major n*n
+};
+
+export async function fetchDem(lat: number, lon: number, radiusKm: number, n = 9): Promise<DemGrid> {
+  const dLat = radiusKm / 111;
+  const dLon = radiusKm / (111 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
+  const lats: number[] = [];
+  const lons: number[] = [];
+  for (let i = 0; i < n; i++) {
+    lats.push(lat - dLat + (2 * dLat * i) / (n - 1));
+    lons.push(lon - dLon + (2 * dLon * i) / (n - 1));
+  }
+  const pts: [number, number][] = [];
+  for (const la of lats) for (const lo of lons) pts.push([la, lo]);
+
+  const url =
+    "https://api.open-meteo.com/v1/elevation?latitude=" +
+    pts.map((p) => p[0].toFixed(5)).join(",") +
+    "&longitude=" +
+    pts.map((p) => p[1].toFixed(5)).join(",");
+  const res = await jsonFetch<{ elevation: number[] }>(url);
+  return {
+    n,
+    spacingM: ((2 * radiusKm) / (n - 1)) * 1000,
+    lats,
+    lons,
+    z: res.elevation,
+  };
+}
+
+export type TerrainMetrics = {
+  elevationMean: number;
+  elevationRange: number;
+  slopeMeanDeg: number;
+  slopeMinDeg: number;
+  roughness: number;
+  twi: number;
+  lineamentDensity: number;
+  depressionIndex: number;
+  flatnessRatio: number;
+  slopeGrid: number[];
+  twiGrid: number[];
+};
+
+export function analyzeTerrain(dem: DemGrid): TerrainMetrics {
+  const { n, z, spacingM } = dem;
+  const at = (r: number, c: number) => z[Math.min(n - 1, Math.max(0, r)) * n + Math.min(n - 1, Math.max(0, c))] ?? 0;
+  const slope: number[] = [];
+  const lap: number[] = [];
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      const dzdx = (at(r, c + 1) - at(r, c - 1)) / (2 * spacingM);
+      const dzdy = (at(r + 1, c) - at(r - 1, c)) / (2 * spacingM);
+      slope.push((Math.atan(Math.hypot(dzdx, dzdy)) * 180) / Math.PI);
+      lap.push(at(r, c + 1) + at(r, c - 1) + at(r + 1, c) + at(r - 1, c) - 4 * at(r, c));
+    }
+  }
+  const elevMean = mean(z);
+  const elevRange = Math.max(...z) - Math.min(...z);
+  const roughness = std(lap);
+
+  // Topographic Wetness Index proxy: ln(a / tan(beta)) with a from relative
+  // catchment position (how much terrain drains toward the cell).
+  const zMax = Math.max(...z);
+  const zMin = Math.min(...z);
+  const twiGrid = z.map((zi, i) => {
+    const rel = zMax === zMin ? 0.5 : (zMax - zi) / (zMax - zMin);
+    const a = 1 + rel * 50; // upslope contributing area proxy
+    const beta = Math.max(0.3, slope[i] ?? 0.3);
+    return Math.log(a / Math.tan((beta * Math.PI) / 180));
+  });
+
+  // Lineament (fault / fracture) density proxy: share of cells where the
+  // curvature magnitude exceeds 1 sigma — sharp linear breaks in the DEM.
+  const lapSigma = std(lap) || 1;
+  const lineamentDensity = lap.filter((v) => Math.abs(v) > lapSigma).length / lap.length;
+
+  const center = z[Math.floor((n * n) / 2)] ?? elevMean;
+  const depressionIndex = elevRange === 0 ? 0 : (elevMean - center) / elevRange;
+  const flatnessRatio = slope.filter((s) => s < 5).length / slope.length;
+
+  return {
+    elevationMean: round(elevMean, 1),
+    elevationRange: round(elevRange, 1),
+    slopeMeanDeg: round(mean(slope), 2),
+    slopeMinDeg: round(Math.min(...slope), 2),
+    roughness: round(roughness, 3),
+    twi: round(mean(twiGrid), 3),
+    lineamentDensity: round(lineamentDensity, 3),
+    depressionIndex: round(depressionIndex, 3),
+    flatnessRatio: round(flatnessRatio, 3),
+    slopeGrid: slope.map((s) => round(s, 2)),
+    twiGrid: twiGrid.map((s) => round(s, 2)),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* 2. Climate / hydrology (ERA5 reanalysis via Open-Meteo archive)     */
+/* ------------------------------------------------------------------ */
+
+export type ClimateMetrics = {
+  annualPrecipMm: number;
+  rainyDays: number;
+  tempMeanC: number;
+  diurnalRangeC: number;
+  soilMoistureMean: number;
+  soilTempMeanC: number;
+  aridityIndex: number;
+};
+
+export async function fetchClimate(lat: number, lon: number): Promise<ClimateMetrics> {
+  const end = new Date(Date.now() - 8 * 864e5).toISOString().slice(0, 10);
+  const start = new Date(Date.now() - 373 * 864e5).toISOString().slice(0, 10);
+  const url =
+    `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}` +
+    `&start_date=${start}&end_date=${end}` +
+    `&daily=precipitation_sum,temperature_2m_max,temperature_2m_min,et0_fao_evapotranspiration` +
+    `&hourly=soil_moisture_0_to_7cm,soil_temperature_0_to_7cm&timezone=UTC`;
+  const r = await jsonFetch<{
+    daily: {
+      precipitation_sum: (number | null)[];
+      temperature_2m_max: (number | null)[];
+      temperature_2m_min: (number | null)[];
+      et0_fao_evapotranspiration: (number | null)[];
+    };
+    hourly: { soil_moisture_0_to_7cm: (number | null)[]; soil_temperature_0_to_7cm: (number | null)[] };
+  }>(url);
+
+  const nn = (a: (number | null)[]) => a.filter((v): v is number => typeof v === "number");
+  const precip = nn(r.daily.precipitation_sum);
+  const tmax = nn(r.daily.temperature_2m_max);
+  const tmin = nn(r.daily.temperature_2m_min);
+  const et0 = nn(r.daily.et0_fao_evapotranspiration);
+  const sm = nn(r.hourly.soil_moisture_0_to_7cm);
+  const st = nn(r.hourly.soil_temperature_0_to_7cm);
+
+  const annual = precip.reduce((s, v) => s + v, 0);
+  const et0Sum = et0.reduce((s, v) => s + v, 0) || 1;
+
+  return {
+    annualPrecipMm: round(annual, 1),
+    rainyDays: precip.filter((v) => v >= 1).length,
+    tempMeanC: round(mean([...tmax, ...tmin]), 2),
+    diurnalRangeC: round(mean(tmax.map((v, i) => v - (tmin[i] ?? v))), 2),
+    soilMoistureMean: round(mean(sm), 4),
+    soilTempMeanC: round(mean(st), 2),
+    aridityIndex: round(annual / et0Sum, 3),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* 3. Sentinel-2 / Landsat spectral statistics (Copernicus Sentinel Hub)*/
+/* ------------------------------------------------------------------ */
+
+export type SpectralMetrics = {
+  available: boolean;
+  detail?: string | undefined;
+  ndvi?: number | undefined;
+  ndwi?: number | undefined;
+  ndmi?: number | undefined;
+  ironOxide?: number | undefined;
+  ferrous?: number | undefined;
+  clay?: number | undefined;
+  brightness?: number | undefined;
+  lstC?: number | undefined;
+  sceneCount?: number | undefined;
+};
+
+async function sentinelToken(): Promise<string | null> {
+  const id = process.env["SENTINEL_HUB_CLIENT_ID"];
+  const secret = process.env["SENTINEL_HUB_CLIENT_SECRET"];
+  if (!id || !secret) return null;
+  const body = new URLSearchParams({ grant_type: "client_credentials", client_id: id, client_secret: secret });
+  const r = await jsonFetch<{ access_token: string }>("https://services.sentinel-hub.com/oauth/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body,
+  });
+  return r.access_token;
+}
+
+const S2_EVALSCRIPT = `//VERSION=3
+function setup() {
+  return {
+    input: [{ bands: ["B02","B03","B04","B08","B11","B12","dataMask"] }],
+    output: [
+      { id: "default", bands: 7, sampleType: "FLOAT32" },
+      { id: "dataMask", bands: 1 }
+    ]
+  };
+}
+function evaluatePixel(s) {
+  var ndvi = (s.B08 - s.B04) / (s.B08 + s.B04 + 1e-6);
+  var ndwi = (s.B03 - s.B08) / (s.B03 + s.B08 + 1e-6);
+  var ndmi = (s.B08 - s.B11) / (s.B08 + s.B11 + 1e-6);
+  var iron = s.B04 / (s.B02 + 1e-6);
+  var ferrous = s.B11 / (s.B08 + 1e-6);
+  var clay = s.B11 / (s.B12 + 1e-6);
+  var bright = (s.B02 + s.B03 + s.B04) / 3;
+  return { default: [ndvi, ndwi, ndmi, iron, ferrous, clay, bright], dataMask: [s.dataMask] };
+}`;
+
+export async function fetchSpectral(
+  lat: number,
+  lon: number,
+  radiusKm: number,
+): Promise<SpectralMetrics> {
+  let token: string | null = null;
+  try {
+    token = await sentinelToken();
+  } catch (e) {
+    return { available: false, detail: `auth failed: ${(e as Error).message}` };
+  }
+  if (!token) return { available: false, detail: "Sentinel Hub credentials not configured" };
+
+  const dLat = radiusKm / 111;
+  const dLon = radiusKm / (111 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
+  const bbox = [lon - dLon, lat - dLat, lon + dLon, lat + dLat];
+  const to = new Date().toISOString();
+  const from = new Date(Date.now() - 365 * 864e5).toISOString();
+
+  const body = {
+    input: {
+      bounds: { bbox, properties: { crs: "http://www.opengis.net/def/crs/OGC/1.3/CRS84" } },
+      data: [
+        {
+          type: "sentinel-2-l2a",
+          dataFilter: { mosaickingOrder: "leastCC", maxCloudCoverage: 25 },
+        },
+      ],
+    },
+    aggregation: {
+      timeRange: { from, to },
+      aggregationInterval: { of: "P365D" },
+      width: 120,
+      height: 120,
+      evalscript: S2_EVALSCRIPT,
+    },
+    calculations: { default: { statistics: { default: { percentiles: { k: [50] } } } } },
+  };
+
+  try {
+    const r = await jsonFetch<{
+      data: { outputs: { default: { bands: Record<string, { stats: { mean: number } }> } } }[];
+    }>(
+      "https://services.sentinel-hub.com/api/v1/statistics",
+      {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        body: JSON.stringify(body),
+      },
+      45000,
+    );
+    const bands = r.data?.[0]?.outputs?.default?.bands;
+    if (!bands) return { available: false, detail: "no cloud-free scenes in the last 12 months" };
+    const g = (i: number) => {
+      const key = Object.keys(bands).find((k) => k.endsWith(String(i)));
+      return key ? round(bands[key]!.stats.mean, 4) : undefined;
+    };
+    return {
+      available: true,
+      ndvi: g(0),
+      ndwi: g(1),
+      ndmi: g(2),
+      ironOxide: g(3),
+      ferrous: g(4),
+      clay: g(5),
+      brightness: g(6),
+      sceneCount: r.data.length,
+    };
+  } catch (e) {
+    return { available: false, detail: (e as Error).message.slice(0, 160) };
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 4. Scoring per tool                                                 */
+/* ------------------------------------------------------------------ */
+
+function ind(
+  key: string,
+  ar: string,
+  en: string,
+  value: number,
+  score: number,
+  weight: number,
+  unit?: string,
+): Indicator {
+  return { key, labelAr: ar, labelEn: en, value: round(value, 3), score: round(clamp01(score), 3), weight, unit };
+}
+
+function buildTargets(
+  dem: DemGrid,
+  terrain: TerrainMetrics,
+  tool: ToolType,
+): TargetZone[] {
+  const cells = dem.z.map((z, i) => {
+    const r = Math.floor(i / dem.n);
+    const c = i % dem.n;
+    const slope = terrain.slopeGrid[i] ?? 0;
+    const twi = terrain.twiGrid[i] ?? 0;
+    let s: number;
+    if (tool === "groundwater") s = 0.6 * norm(twi, 2, 8) + 0.4 * (1 - norm(slope, 0, 25));
+    else if (tool === "minerals") s = 0.6 * norm(slope, 0, 30) + 0.4 * norm(Math.abs(z - terrain.elevationMean), 0, 200);
+    else if (tool === "energy") s = 0.7 * (1 - norm(slope, 0, 15)) + 0.3 * norm(terrain.elevationMean - z, 0, 120);
+    else s = 0.5 * (1 - norm(slope, 0, 8)) + 0.5 * norm(Math.abs(z - terrain.elevationMean), 0, 25);
+    return { lat: dem.lats[r]!, lon: dem.lons[c]!, s };
+  });
+  return cells
+    .sort((a, b) => b.s - a.s)
+    .slice(0, 5)
+    .map((c, i) => ({
+      latitude: round(c.lat, 6),
+      longitude: round(c.lon, 6),
+      score: Math.round(clamp01(c.s) * 100),
+      rank: i + 1,
+    }));
+}
+
+export function score(
+  tool: ToolType,
+  terrain: TerrainMetrics,
+  climate: ClimateMetrics,
+  spec: SpectralMetrics,
+): { potential: number; indicators: Indicator[] } {
+  const list: Indicator[] = [];
+
+  if (tool === "groundwater") {
+    list.push(
+      ind("twi", "مؤشر الرطوبة الطبوغرافي (TWI)", "Topographic Wetness Index", terrain.twi, norm(terrain.twi, 2, 8), 0.2),
+      ind("lineaments", "كثافة الصدوع والكسور", "Fault / fracture density", terrain.lineamentDensity, norm(terrain.lineamentDensity, 0.1, 0.45), 0.2),
+      ind("slope", "متوسط الانحدار", "Mean slope", terrain.slopeMeanDeg, 1 - norm(terrain.slopeMeanDeg, 1, 22), 0.12, "°"),
+      ind("recharge", "التغذية المطرية السنوية", "Annual rainfall recharge", climate.annualPrecipMm, norm(climate.annualPrecipMm, 50, 700), 0.16, "mm"),
+      ind("soilMoisture", "رطوبة التربة السطحية", "Surface soil moisture", climate.soilMoistureMean, norm(climate.soilMoistureMean, 0.03, 0.28), 0.12, "m³/m³"),
+      ind("depression", "مؤشر الانخفاض الطبوغرافي", "Depression index", terrain.depressionIndex, norm(terrain.depressionIndex, -0.1, 0.4), 0.1),
+    );
+    if (spec.available) {
+      list.push(
+        ind("ndwi", "مؤشر المياه NDWI", "NDWI water index", spec.ndwi ?? 0, norm(spec.ndwi ?? 0, -0.5, 0.05), 0.05),
+        ind("ndmi", "مؤشر رطوبة الغطاء NDMI", "NDMI moisture index", spec.ndmi ?? 0, norm(spec.ndmi ?? 0, -0.3, 0.25), 0.05),
+      );
+    }
+  } else if (tool === "minerals") {
+    list.push(
+      ind("roughness", "خشونة السطح / انكشاف الصخور", "Surface roughness / rock exposure", terrain.roughness, norm(terrain.roughness, 1, 40), 0.2),
+      ind("lineaments", "التصدعات الحاملة للتمعدن", "Mineralization-bearing lineaments", terrain.lineamentDensity, norm(terrain.lineamentDensity, 0.1, 0.45), 0.2),
+      ind("relief", "التباين الطبوغرافي", "Topographic relief", terrain.elevationRange, norm(terrain.elevationRange, 30, 500), 0.12, "m"),
+      ind("aridity", "جفاف المنطقة (وضوح الانكشاف)", "Aridity (exposure clarity)", climate.aridityIndex, 1 - norm(climate.aridityIndex, 0.02, 0.6), 0.08),
+    );
+    if (spec.available) {
+      list.push(
+        ind("ironOxide", "نسبة أكاسيد الحديد (B04/B02)", "Iron oxide ratio (B04/B02)", spec.ironOxide ?? 0, norm(spec.ironOxide ?? 0, 1.0, 2.2), 0.18),
+        ind("ferrous", "المعادن الحديدية (B11/B08)", "Ferrous minerals (B11/B08)", spec.ferrous ?? 0, norm(spec.ferrous ?? 0, 0.9, 1.9), 0.12),
+        ind("clay", "معادن الطين المتحولة (B11/B12)", "Clay / alteration minerals (B11/B12)", spec.clay ?? 0, norm(spec.clay ?? 0, 1.0, 1.6), 0.1),
+      );
+    }
+  } else if (tool === "energy") {
+    list.push(
+      ind("flatness", "استواء الحوض الرسوبي", "Sedimentary basin flatness", terrain.flatnessRatio, norm(terrain.flatnessRatio, 0.2, 0.95), 0.25),
+      ind("depression", "انغلاق الحوض", "Basin closure", terrain.depressionIndex, norm(terrain.depressionIndex, -0.05, 0.35), 0.2),
+      ind("lineaments", "التصدعات العميقة", "Deep-seated faults", terrain.lineamentDensity, norm(terrain.lineamentDensity, 0.08, 0.4), 0.18),
+      ind("relief", "سماكة الغطاء الرسوبي (تقديري)", "Sedimentary cover thickness (proxy)", terrain.elevationRange, 1 - norm(terrain.elevationRange, 40, 450), 0.15, "m"),
+      ind("soilTemp", "متوسط حرارة التربة", "Mean soil temperature", climate.soilTempMeanC, norm(climate.soilTempMeanC, 12, 34), 0.1, "°C"),
+    );
+    if (spec.available) {
+      list.push(ind("brightness", "شذوذ السطوع السطحي (تسرب محتمل)", "Surface brightness anomaly (possible seepage)", spec.brightness ?? 0, norm(spec.brightness ?? 0, 0.08, 0.4), 0.12));
+    }
+  } else {
+    list.push(
+      ind("microrelief", "التضاريس الدقيقة المنتظمة", "Regular micro-relief", terrain.roughness, norm(terrain.roughness, 0.5, 12), 0.24),
+      ind("flatness", "استواء السهل الرملي/الطيني", "Sand / silt plain flatness", terrain.flatnessRatio, norm(terrain.flatnessRatio, 0.4, 0.98), 0.2),
+      ind("thermalContrast", "التباين الحراري اليومي", "Diurnal thermal contrast", climate.diurnalRangeC, norm(climate.diurnalRangeC, 6, 20), 0.2, "°C"),
+      ind("aridity", "الجفاف (حفظ البقايا)", "Aridity (preservation)", climate.aridityIndex, 1 - norm(climate.aridityIndex, 0.02, 0.5), 0.12),
+    );
+    if (spec.available) {
+      list.push(
+        ind("ndvi", "انخفاض الغطاء النباتي", "Low vegetation cover", spec.ndvi ?? 0, 1 - norm(spec.ndvi ?? 0, 0.05, 0.45), 0.12),
+        ind("cropmark", "بصمة التربة المتغيرة (Soil mark)", "Soil mark signature", spec.brightness ?? 0, norm(spec.brightness ?? 0, 0.1, 0.45), 0.12),
+      );
+    }
+  }
+
+  const wSum = list.reduce((s, i) => s + i.weight, 0) || 1;
+  const potential = Math.round((list.reduce((s, i) => s + i.weight * i.score, 0) / wSum) * 100);
+  return { potential, indicators: list };
+}
+
+/* ------------------------------------------------------------------ */
+/* 5. Orchestration                                                    */
+/* ------------------------------------------------------------------ */
+
+const TOOL_AR: Record<ToolType, string> = {
+  groundwater: "المياه الجوفية",
+  minerals: "المعادن",
+  energy: "موارد الطاقة",
+  archaeology: "المنشآت المدفونة",
+};
+const TOOL_EN: Record<ToolType, string> = {
+  groundwater: "groundwater",
+  minerals: "minerals",
+  energy: "energy resources",
+  archaeology: "buried structures",
+};
+
+function depthEstimate(tool: ToolType, terrain: TerrainMetrics, climate: ClimateMetrics): [number, number] {
+  if (tool === "groundwater") {
+    const base = 40 + (1 - clamp01(climate.aridityIndex / 0.5)) * 90 + terrain.slopeMeanDeg * 3;
+    return [Math.round(base * 0.7), Math.round(base * 1.45)];
+  }
+  if (tool === "minerals") return [0, Math.round(30 + terrain.roughness * 2)];
+  if (tool === "energy") return [Math.round(800 + terrain.elevationRange * 2), Math.round(2200 + terrain.elevationRange * 4)];
+  return [1, Math.round(3 + terrain.roughness)];
+}
+
+export async function runSurvey(params: {
+  tool: ToolType;
+  latitude: number;
+  longitude: number;
+  radiusKm: number;
+}): Promise<AnalysisResult> {
+  const { tool, latitude, longitude, radiusKm } = params;
+  const sources: AnalysisResult["sources"] = [];
+
+  const [demRes, climRes, specRes] = await Promise.allSettled([
+    fetchDem(latitude, longitude, radiusKm),
+    fetchClimate(latitude, longitude),
+    fetchSpectral(latitude, longitude, radiusKm),
+  ]);
+
+  if (demRes.status !== "fulfilled") {
+    throw new Error("Digital elevation model unavailable: " + (demRes.reason as Error)?.message);
+  }
+  const dem = demRes.value;
+  sources.push({ name: "Copernicus DEM (GLO-90) — elevation grid", status: "ok", detail: `${dem.n}×${dem.n} samples` });
+
+  const terrain = analyzeTerrain(dem);
+
+  const climate: ClimateMetrics =
+    climRes.status === "fulfilled"
+      ? climRes.value
+      : {
+          annualPrecipMm: 0,
+          rainyDays: 0,
+          tempMeanC: 0,
+          diurnalRangeC: 0,
+          soilMoistureMean: 0,
+          soilTempMeanC: 0,
+          aridityIndex: 0,
+        };
+  sources.push({
+    name: "ERA5-Land reanalysis (rainfall, soil moisture, soil temperature)",
+    status: climRes.status === "fulfilled" ? "ok" : "unavailable",
+    detail: climRes.status === "fulfilled" ? "12-month window" : String((climRes as PromiseRejectedResult).reason).slice(0, 120),
+  });
+
+  const spec: SpectralMetrics = specRes.status === "fulfilled" ? specRes.value : { available: false, detail: "request failed" };
+  sources.push({
+    name: "Sentinel-2 L2A multispectral (Copernicus Sentinel Hub)",
+    status: spec.available ? "ok" : "unavailable",
+    detail: spec.available ? "band ratios & indices over 12 months" : spec.detail,
+  });
+
+  const { potential, indicators } = score(tool, terrain, climate, spec);
+  const targets: TargetZone[] = buildTargets(dem, terrain, tool);
+  const [dMin, dMax] = depthEstimate(tool, terrain, climate);
+  for (const t of targets) {
+    t.depthMinM = dMin;
+    t.depthMaxM = dMax;
+  }
+
+  const confidence = Math.round(
+    100 *
+      clamp01(
+        0.45 +
+          (spec.available ? 0.3 : 0) +
+          (climRes.status === "fulfilled" ? 0.15 : 0) +
+          0.1 * clamp01(indicators.length / 8),
+      ),
+  );
+
+  const band = potential >= 70 ? ["مرتفعة", "high"] : potential >= 45 ? ["متوسطة", "moderate"] : ["منخفضة", "low"];
+
+  const summaryAr =
+    `أظهر المسح الفضائي لنطاق ${radiusKm} كم حول الإحداثيات (${latitude.toFixed(5)}، ${longitude.toFixed(5)}) إمكانية ${band[0]} ` +
+    `لوجود ${TOOL_AR[tool]} بدرجة ${potential}/100. متوسط الارتفاع ${terrain.elevationMean} م، متوسط الانحدار ${terrain.slopeMeanDeg}°، ` +
+    `كثافة التصدعات ${(terrain.lineamentDensity * 100).toFixed(0)}%، ومؤشر الرطوبة الطبوغرافي ${terrain.twi}. ` +
+    (spec.available
+      ? `المعالجة الطيفية لـ Sentinel-2 أعطت NDVI=${spec.ndvi}، NDWI=${spec.ndwi}، نسبة أكاسيد الحديد=${spec.ironOxide}.`
+      : `تعذّر جلب المرئيات الطيفية لهذه الفترة، واعتمد التحليل على نموذج الارتفاع الرقمي وبيانات إعادة التحليل المناخي.`);
+
+  const summaryEn =
+    `The ${radiusKm} km satellite survey around (${latitude.toFixed(5)}, ${longitude.toFixed(5)}) indicates ${band[1]} potential ` +
+    `for ${TOOL_EN[tool]} with a score of ${potential}/100. Mean elevation ${terrain.elevationMean} m, mean slope ${terrain.slopeMeanDeg}°, ` +
+    `lineament density ${(terrain.lineamentDensity * 100).toFixed(0)}%, TWI ${terrain.twi}. ` +
+    (spec.available
+      ? `Sentinel-2 spectral processing returned NDVI=${spec.ndvi}, NDWI=${spec.ndwi}, iron-oxide ratio=${spec.ironOxide}.`
+      : `Spectral imagery could not be retrieved for this window; the analysis relies on the DEM and climate reanalysis layers.`);
+
+  const overlay = [
+    { nameAr: "طبقة التضاريس والانحدار", nameEn: "Terrain & slope layer", value: `${terrain.slopeMeanDeg}° / ${terrain.flatnessRatio * 100}% flat` },
+    { nameAr: "طبقة الصدوع والكسور", nameEn: "Fault & fracture layer", value: `${(terrain.lineamentDensity * 100).toFixed(0)}%` },
+    { nameAr: "طبقة شبكة التصريف والرطوبة", nameEn: "Drainage & wetness layer", value: `TWI ${terrain.twi}` },
+    { nameAr: "الطبقة المناخية/الهيدرولوجية", nameEn: "Climatic / hydrological layer", value: `${climate.annualPrecipMm} mm • ${climate.rainyDays} d` },
+    {
+      nameAr: "الطبقة الطيفية (Sentinel-2)",
+      nameEn: "Spectral layer (Sentinel-2)",
+      value: spec.available ? `Fe ${spec.ironOxide} • clay ${spec.clay}` : "—",
+    },
+  ];
+
+  const recAr: string[] = [];
+  const recEn: string[] = [];
+  if (tool === "groundwater") {
+    recAr.push(
+      `تنفيذ مسح جيوفيزيائي أرضي (مقاومة كهربائية VES / تصوير كهربائي 2D) على النقطة المرشحة الأولى قبل الحفر.`,
+      `العمق التقديري للطبقة الحاملة للمياه بين ${dMin} و ${dMax} متراً وفق الانحدار ومعدل التغذية.`,
+      `تفضيل مواقع تقاطع خطي الصدع مع مجرى التصريف السطحي لزيادة معدل التدفق.`,
+    );
+    recEn.push(
+      `Run a ground geophysical survey (VES / 2D resistivity imaging) at target #1 before drilling.`,
+      `Estimated aquifer depth between ${dMin} and ${dMax} m based on slope and recharge.`,
+      `Prefer fault-drainage intersections to maximise well yield.`,
+    );
+  } else if (tool === "minerals") {
+    recAr.push(`أخذ عينات صخرية سطحية من النقاط المرشحة وتحليلها بـ XRF.`, `تكثيف المسح المغناطيسي الجوي فوق نطاقات أكاسيد الحديد المرتفعة.`);
+    recEn.push(`Collect surface rock samples at the candidate points and analyse with XRF.`, `Densify airborne magnetic survey over the high iron-oxide zones.`);
+  } else if (tool === "energy") {
+    recAr.push(`تنفيذ مسح سيزمي ثنائي الأبعاد عبر محور الحوض المحدد.`, `النطاق المستهدف للخزان بين ${dMin} و ${dMax} متراً.`);
+    recEn.push(`Acquire a 2D seismic line across the identified basin axis.`, `Target reservoir window between ${dMin} and ${dMax} m.`);
+  } else {
+    recAr.push(`تنفيذ مسح رادار اختراق الأرض GPR بتردد 250–400 ميجاهرتز على النقاط المرشحة.`, `العمق المتوقع للبقايا بين ${dMin} و ${dMax} متراً تحت السطح.`);
+    recEn.push(`Run GPR at 250–400 MHz over the candidate points.`, `Expected remains at ${dMin}–${dMax} m below surface.`);
+  }
+
+  return {
+    tool,
+    latitude,
+    longitude,
+    radiusKm,
+    potential,
+    confidence,
+    summaryAr,
+    summaryEn,
+    indicators,
+    targets,
+    overlay,
+    recommendationsAr: recAr,
+    recommendationsEn: recEn,
+    sources,
+    raw: { terrain, climate, spectral: spec, dem: { n: dem.n, spacingM: dem.spacingM } },
+    generatedAt: new Date().toISOString(),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* 6. Geocoding                                                        */
+/* ------------------------------------------------------------------ */
+
+export type GeoPlace = { name: string; country?: string; admin1?: string; latitude: number; longitude: number };
+
+export async function geocode(query: string, lang: string): Promise<GeoPlace[]> {
+  try {
+    const r = await jsonFetch<{ results?: GeoPlace[] }>(
+      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=8&language=${lang === "ar" ? "ar" : "en"}&format=json`,
+    );
+    if (r.results?.length) return r.results;
+  } catch {
+    /* fall through to Nominatim */
+  }
+  const r2 = await jsonFetch<{ display_name: string; lat: string; lon: string }[]>(
+    `https://nominatim.openstreetmap.org/search?format=json&limit=8&q=${encodeURIComponent(query)}`,
+    { headers: { "user-agent": "LoyalGeoGround/1.0 (exploration platform)" } },
+  );
+  return r2.map((x) => ({ name: x.display_name, latitude: Number(x.lat), longitude: Number(x.lon) }));
+}

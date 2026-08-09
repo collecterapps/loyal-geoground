@@ -1,0 +1,209 @@
+import { useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { AppShell } from "@/components/layout/AppShell";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Slider } from "@/components/ui/slider";
+import { MapPicker } from "@/components/map/MapPicker";
+import { ResultView } from "@/components/ResultView";
+import { toast } from "sonner";
+import { useI18n, useT, dict } from "@/lib/i18n";
+import { runSurveyFn, geocodeFn } from "@/lib/geo.functions";
+import { supabase } from "@/integrations/supabase/client";
+import type { AnalysisResult, ToolType } from "@/lib/geo/types";
+import { Loader2, Search } from "lucide-react";
+
+const TOOLS = ["groundwater", "minerals", "energy", "archaeology"] as const;
+
+export const Route = createFileRoute("/_authenticated/explore/$tool")({
+  head: () => ({
+    meta: [
+      { title: "أداة الاستكشاف — Loyal GeoGround" },
+      { name: "description", content: "تشغيل مسح فضائي وتحليل جيومكاني حقيقي للمنطقة المحددة وحفظ النتائج." },
+      { property: "og:title", content: "Exploration tool — Loyal GeoGround" },
+      { property: "og:description", content: "Run a real satellite survey and save the results." },
+    ],
+  }),
+  component: ExplorePage,
+});
+
+function ExplorePage() {
+  const { tool } = Route.useParams();
+  const t = useT();
+  const { lang } = useI18n();
+  const ar = lang === "ar";
+  const navigate = useNavigate();
+
+  const toolType = (TOOLS.includes(tool as ToolType) ? tool : "groundwater") as ToolType;
+
+  const [place, setPlace] = useState("");
+  const [lat, setLat] = useState(13.2104130);
+  const [lon, setLon] = useState(44.2961220);
+  const [radius, setRadius] = useState(5);
+  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [result, setResult] = useState<AnalysisResult | null>(null);
+
+  const doGeocode = async () => {
+    if (place.trim().length < 2) return;
+    const res = await geocodeFn({ data: { query: place.trim(), lang } });
+    const first = res.places?.[0];
+    if (!first) {
+      toast.error(ar ? "لم يتم العثور على المنطقة" : "Location not found");
+      return;
+    }
+    setLat(Number(first.latitude.toFixed(6)));
+    setLon(Number(first.longitude.toFixed(6)));
+    toast.success(first.name);
+  };
+
+  const run = async () => {
+    setBusy(true);
+    setResult(null);
+    try {
+      const r = await runSurveyFn({ data: { tool: toolType, latitude: lat, longitude: lon, radiusKm: radius } });
+      setResult(r as AnalysisResult);
+      toast.success(ar ? "اكتمل المسح والتحليل" : "Survey completed");
+    } catch (e) {
+      toast.error((e as Error).message.slice(0, 160));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const save = async () => {
+    if (!result) return;
+    setSaving(true);
+    const { data: userRes } = await supabase.auth.getUser();
+    const uid = userRes.user?.id;
+    if (!uid) {
+      setSaving(false);
+      return;
+    }
+    const code = `LGG-${new Date().getFullYear()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const { data: exp, error } = await supabase
+      .from("explorations")
+      .insert({
+        user_id: uid,
+        code,
+        title: place.trim() || `${lat.toFixed(4)}, ${lon.toFixed(4)}`,
+        tool: toolType,
+        latitude: lat,
+        longitude: lon,
+        radius_km: radius,
+        status: "completed",
+      })
+      .select("id, code")
+      .single();
+    if (error || !exp) {
+      setSaving(false);
+      toast.error(error?.message ?? "error");
+      return;
+    }
+    const { error: rErr } = await supabase.from("exploration_results").insert({
+      exploration_id: exp.id,
+      user_id: uid,
+      kind: toolType,
+      confidence: result.confidence,
+      summary: ar ? result.summaryAr : result.summaryEn,
+      data: JSON.parse(JSON.stringify(result)),
+    });
+    setSaving(false);
+    if (rErr) {
+      toast.error(rErr.message);
+      return;
+    }
+    toast.success(`${t("saved")} · ${exp.code}`);
+    navigate({ to: "/exploration/$id", params: { id: exp.id } });
+  };
+
+  return (
+    <AppShell>
+      <div className="space-y-4">
+        <div>
+          <h1 className="text-2xl font-extrabold">{t(toolType)}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{dict[`${toolType}Desc`]?.[lang]}</p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {TOOLS.map((tt) => (
+            <Button
+              key={tt}
+              size="sm"
+              variant={tt === toolType ? "default" : "outline"}
+              className="rounded-full"
+              onClick={() => navigate({ to: "/explore/$tool", params: { tool: tt } })}
+            >
+              {t(tt)}
+            </Button>
+          ))}
+        </div>
+
+        <Card>
+          <CardContent className="space-y-4 p-5">
+            <div className="space-y-2">
+              <Label>{t("locationName")}</Label>
+              <div className="flex gap-2">
+                <Input
+                  value={place}
+                  onChange={(e) => setPlace(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && doGeocode()}
+                  placeholder={t("searchPlaceholder")}
+                />
+                <Button variant="secondary" onClick={doGeocode}>
+                  <Search className="size-4" />
+                </Button>
+              </div>
+            </div>
+
+            <MapPicker
+              lat={lat}
+              lon={lon}
+              radiusKm={radius}
+              height={300}
+              onPick={(la, lo) => {
+                setLat(la);
+                setLon(lo);
+              }}
+            />
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label>{t("latitude")}</Label>
+                <Input type="number" step="0.000001" value={lat} onChange={(e) => setLat(Number(e.target.value))} />
+              </div>
+              <div className="space-y-2">
+                <Label>{t("longitude")}</Label>
+                <Input type="number" step="0.000001" value={lon} onChange={(e) => setLon(Number(e.target.value))} />
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <Label>
+                {t("radius")}: {radius}
+              </Label>
+              <Slider min={1} max={30} step={1} value={[radius]} onValueChange={(v) => setRadius(v[0] ?? 5)} />
+            </div>
+
+            <Button className="w-full" size="lg" onClick={run} disabled={busy}>
+              {busy ? <Loader2 className="size-4 animate-spin" /> : null}
+              {busy ? t("running") : t("runAnalysis")}
+            </Button>
+          </CardContent>
+        </Card>
+
+        {result ? (
+          <>
+            <ResultView result={result} />
+            <Button className="w-full" size="lg" variant="secondary" onClick={save} disabled={saving}>
+              {saving ? <Loader2 className="size-4 animate-spin" /> : null}
+              {t("saveToDb")}
+            </Button>
+          </>
+        ) : null}
+      </div>
+    </AppShell>
+  );
+}

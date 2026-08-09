@@ -1,0 +1,270 @@
+import { useState } from "react";
+import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
+import {
+  Menu,
+  Search,
+  Share2,
+  Bell,
+  Languages,
+  UserRound,
+  Home,
+  FileBarChart,
+  BarChart3,
+  Droplets,
+  Gem,
+  Flame,
+  Landmark,
+  LayoutDashboard,
+  LogOut,
+  Satellite,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
+import { useI18n, useT } from "@/lib/i18n";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+import { PwaInstallButton } from "@/components/PwaInstallButton";
+import { cn } from "@/lib/utils";
+
+const toolLinks = [
+  { tool: "groundwater", key: "groundwater", icon: Droplets },
+  { tool: "minerals", key: "minerals", icon: Gem },
+  { tool: "energy", key: "energy", icon: Flame },
+  { tool: "archaeology", key: "archaeology", icon: Landmark },
+] as const;
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const t = useT();
+  const { lang, toggle } = useI18n();
+  const { user, isAdmin } = useAuth();
+  const navigate = useNavigate();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [query, setQuery] = useState("");
+
+  const signOut = async () => {
+    await supabase.auth.signOut();
+    navigate({ to: "/auth", replace: true });
+  };
+
+  const share = async () => {
+    const url = typeof window !== "undefined" ? window.location.href : "";
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "Loyal GeoGround", url });
+        return;
+      } catch {
+        /* user cancelled */
+      }
+    }
+    await navigator.clipboard.writeText(url);
+    toast.success(lang === "ar" ? "تم نسخ الرابط" : "Link copied");
+  };
+
+  const bottomItems = [
+    { to: "/", label: t("home"), icon: Home },
+    { to: "/reports", label: t("reports"), icon: FileBarChart },
+    { to: "/stats", label: t("stats"), icon: BarChart3 },
+    { to: "/account", label: t("account"), icon: UserRound },
+  ];
+
+  return (
+    <div className="flex min-h-dvh flex-col surface-sky">
+      {/* Fixed top bar */}
+      <header className="fixed inset-x-0 top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:px-5">
+          <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label="menu">
+                <Menu className="size-5" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side={lang === "ar" ? "right" : "left"} className="w-80 p-0">
+              <SheetHeader className="border-b p-5">
+                <SheetTitle className="flex items-center gap-2">
+                  <span className="grid size-9 place-items-center rounded-xl gradient-sky text-primary-foreground">
+                    <Satellite className="size-5" />
+                  </span>
+                  {t("appName")}
+                </SheetTitle>
+              </SheetHeader>
+              <nav className="flex flex-col gap-1 p-3">
+                <p className="px-3 pt-2 pb-1 text-xs font-semibold text-muted-foreground">{t("tools")}</p>
+                {toolLinks.map((l) => (
+                  <Link
+                    key={l.tool}
+                    to="/explore/$tool"
+                    params={{ tool: l.tool }}
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-accent"
+                  >
+                    <l.icon className="size-4 text-primary" />
+                    {t(l.key)}
+                  </Link>
+                ))}
+                <p className="px-3 pt-4 pb-1 text-xs font-semibold text-muted-foreground">{t("account")}</p>
+                {[
+                  { to: "/reports", label: t("reports"), icon: FileBarChart },
+                  { to: "/stats", label: t("stats"), icon: BarChart3 },
+                  { to: "/account", label: t("account"), icon: UserRound },
+                  ...(isAdmin ? [{ to: "/dashboard", label: t("dashboard"), icon: LayoutDashboard }] : []),
+                ].map((l) => (
+                  <Link
+                    key={l.to}
+                    to={l.to}
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-accent"
+                  >
+                    <l.icon className="size-4 text-primary" />
+                    {l.label}
+                  </Link>
+                ))}
+                {user ? (
+                  <button
+                    onClick={signOut}
+                    className="mt-2 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-destructive hover:bg-accent"
+                  >
+                    <LogOut className="size-4" />
+                    {t("signOut")}
+                  </button>
+                ) : null}
+              </nav>
+              <p className="absolute bottom-4 w-full text-center text-xs text-muted-foreground">
+                © 2026 {t("developer")}
+              </p>
+            </SheetContent>
+          </Sheet>
+
+          <Link to="/" className="flex items-center gap-2">
+            <span className="grid size-9 place-items-center rounded-xl gradient-sky text-primary-foreground shadow-soft">
+              <Satellite className="size-5" />
+            </span>
+            <span className="hidden text-base font-bold sm:block">{t("appName")}</span>
+          </Link>
+
+          <div className="mx-auto hidden max-w-md flex-1 items-center md:flex">
+            <div className="relative w-full">
+              <Search className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && query.trim())
+                    navigate({ to: "/explore/$tool", params: { tool: "groundwater" }, search: { q: query.trim() } });
+                }}
+                placeholder={t("searchPlaceholder")}
+                className="ps-9"
+              />
+            </div>
+          </div>
+
+          <div className="ms-auto flex items-center gap-0.5">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="md:hidden"
+              aria-label={t("search")}
+              onClick={() => navigate({ to: "/explore/$tool", params: { tool: "groundwater" } })}
+            >
+              <Search className="size-5" />
+            </Button>
+            <Button variant="ghost" size="icon" aria-label={t("share")} onClick={share}>
+              <Share2 className="size-5" />
+            </Button>
+            <NotificationsBell />
+            <Button variant="ghost" size="icon" aria-label={t("language")} onClick={toggle} className="gap-1">
+              <Languages className="size-5" />
+              <span className="text-[10px] font-bold">{lang === "ar" ? "EN" : "ع"}</span>
+            </Button>
+            <Link to={user ? "/account" : "/auth"} aria-label={t("account")}>
+              <Button variant="ghost" size="icon">
+                <UserRound className="size-5" />
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-7xl flex-1 px-3 pt-20 pb-28 sm:px-5 md:pb-16">{children}</main>
+
+      <PwaInstallButton />
+
+      {/* Fixed bottom bar */}
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-background/90 backdrop-blur-xl md:hidden">
+        <div className="mx-auto grid max-w-7xl grid-cols-4">
+          {bottomItems.map((it) => {
+            const active = pathname === it.to;
+            return (
+              <Link
+                key={it.to}
+                to={it.to}
+                className={cn(
+                  "flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors",
+                  active ? "text-primary" : "text-muted-foreground",
+                )}
+              >
+                <it.icon className={cn("size-5", active && "drop-shadow-sm")} />
+                {it.label}
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+
+      <footer className="hidden border-t border-border/70 bg-background/60 py-4 text-center text-xs text-muted-foreground md:block">
+        © 2026 {t("developer")} — {t("appName")}
+      </footer>
+    </div>
+  );
+}
+
+function NotificationsBell() {
+  const t = useT();
+  const { user } = useAuth();
+  const [items, setItems] = useState<{ id: string; title: string; body: string | null; read: boolean }[]>([]);
+
+  const load = async () => {
+    if (!user) return;
+    const { data } = await supabase
+      .from("notifications")
+      .select("id,title,body,read")
+      .order("created_at", { ascending: false })
+      .limit(10);
+    setItems(data ?? []);
+  };
+
+  return (
+    <Popover onOpenChange={(o) => o && load()}>
+      <PopoverTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label={t("notifications")} className="relative">
+          <Bell className="size-5" />
+          {items.some((i) => !i.read) ? (
+            <span className="absolute top-1.5 end-1.5 size-2 rounded-full bg-destructive" />
+          ) : null}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-80 p-0">
+        <p className="border-b px-4 py-3 text-sm font-semibold">{t("notifications")}</p>
+        <div className="max-h-72 overflow-auto">
+          {items.length === 0 ? (
+            <p className="px-4 py-6 text-center text-sm text-muted-foreground">{t("noNotifications")}</p>
+          ) : (
+            items.map((n) => (
+              <div key={n.id} className="border-b px-4 py-3 last:border-0">
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-medium">{n.title}</p>
+                  {!n.read ? <Badge variant="secondary">•</Badge> : null}
+                </div>
+                {n.body ? <p className="mt-1 text-xs text-muted-foreground">{n.body}</p> : null}
+              </div>
+            ))
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}

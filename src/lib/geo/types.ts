@@ -5,7 +5,7 @@ export type Indicator = {
   labelAr: string;
   labelEn: string;
   value: number;
-  unit?: string;
+  unit?: string | undefined;
   weight: number;
   /** 0..1 normalized favourability contribution */
   score: number;
@@ -16,8 +16,8 @@ export type TargetZone = {
   longitude: number;
   score: number;
   rank: number;
-  depthMinM?: number;
-  depthMaxM?: number;
+  depthMinM?: number | undefined;
+  depthMaxM?: number | undefined;
 };
 
 export type AnalysisResult = {
@@ -34,7 +34,7 @@ export type AnalysisResult = {
   overlay: { nameAr: string; nameEn: string; value: string }[];
   recommendationsAr: string[];
   recommendationsEn: string[];
-  sources: { name: string; status: "ok" | "unavailable"; detail?: string }[];
+  sources: { name: string; status: "ok" | "unavailable"; detail?: string | undefined }[];
   raw: Record<string, unknown>;
   generatedAt: string;
 };

@@ -191,16 +191,16 @@ export async function fetchClimate(lat: number, lon: number): Promise<ClimateMet
 
 export type SpectralMetrics = {
   available: boolean;
-  detail?: string;
-  ndvi?: number;
-  ndwi?: number;
-  ndmi?: number;
-  ironOxide?: number;
-  ferrous?: number;
-  clay?: number;
-  brightness?: number;
-  lstC?: number;
-  sceneCount?: number;
+  detail?: string | undefined;
+  ndvi?: number | undefined;
+  ndwi?: number | undefined;
+  ndmi?: number | undefined;
+  ironOxide?: number | undefined;
+  ferrous?: number | undefined;
+  clay?: number | undefined;
+  brightness?: number | undefined;
+  lstC?: number | undefined;
+  sceneCount?: number | undefined;
 };
 
 async function sentinelToken(): Promise<string | null> {

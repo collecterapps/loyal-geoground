@@ -1,0 +1,150 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+
+export type Lang = "ar" | "en";
+
+type Dict = Record<string, { ar: string; en: string }>;
+
+export const dict: Dict = {
+  appName: { ar: "لويال جيوجراوند", en: "Loyal GeoGround" },
+  tagline: {
+    ar: "منصة المسح عبر الأقمار الصناعية واستكشاف الموارد تحت السطحية",
+    en: "Satellite survey & subsurface resource exploration platform",
+  },
+  heroLead: {
+    ar: "استكشاف حقيقي للمياه الجوفية والمعادن ومصادر الطاقة والمواقع الأثرية المدفونة، بالاعتماد على بيانات Sentinel و Landsat ونماذج الارتفاع الرقمية والتحليل الجيومكاني.",
+    en: "Real exploration of groundwater, minerals, energy resources and buried archaeological sites using Sentinel, Landsat, digital elevation models and geospatial analysis.",
+  },
+  startExploring: { ar: "ابدأ الاستكشاف", en: "Start exploring" },
+  signIn: { ar: "تسجيل الدخول", en: "Sign in" },
+  signUp: { ar: "إنشاء حساب", en: "Sign up" },
+  signOut: { ar: "تسجيل الخروج", en: "Sign out" },
+  email: { ar: "البريد الإلكتروني", en: "Email" },
+  password: { ar: "كلمة المرور", en: "Password" },
+  fullName: { ar: "الاسم الكامل", en: "Full name" },
+  forgotPassword: { ar: "نسيت كلمة المرور؟", en: "Forgot password?" },
+  resetPassword: { ar: "إعادة تعيين كلمة المرور", en: "Reset password" },
+  newPassword: { ar: "كلمة المرور الجديدة", en: "New password" },
+  confirmPassword: { ar: "تأكيد كلمة المرور", en: "Confirm password" },
+  sendResetLink: { ar: "إرسال رابط الاستعادة", en: "Send reset link" },
+  backToSignIn: { ar: "العودة لتسجيل الدخول", en: "Back to sign in" },
+  continueWithGoogle: { ar: "المتابعة عبر Google", en: "Continue with Google" },
+
+  home: { ar: "الرئيسية", en: "Home" },
+  reports: { ar: "التقارير", en: "Reports" },
+  stats: { ar: "الإحصائيات", en: "Statistics" },
+  account: { ar: "حسابي", en: "Account" },
+  dashboard: { ar: "لوحة التحكم", en: "Dashboard" },
+  tools: { ar: "أدوات الاستكشاف", en: "Exploration tools" },
+  search: { ar: "بحث", en: "Search" },
+  share: { ar: "مشاركة", en: "Share" },
+  notifications: { ar: "الإشعارات", en: "Notifications" },
+  noNotifications: { ar: "لا توجد إشعارات", en: "No notifications" },
+  language: { ar: "اللغة", en: "Language" },
+  install: { ar: "تثبيت التطبيق", en: "Install app" },
+  update: { ar: "تحديث", en: "Update" },
+
+  groundwater: { ar: "استكشاف المياه الجوفية", en: "Groundwater exploration" },
+  minerals: { ar: "استكشاف المعادن", en: "Mineral exploration" },
+  energy: { ar: "استكشاف موارد الطاقة", en: "Energy resources exploration" },
+  archaeology: { ar: "المدن والمباني المدفونة", en: "Buried cities & structures" },
+  groundwaterDesc: {
+    ar: "الصدوع والكسور، شبكات التصريف، مؤشر الرطوبة الطبوغرافي والتباين الحراري.",
+    en: "Faults & fractures, drainage networks, topographic wetness and thermal contrast.",
+  },
+  mineralsDesc: {
+    ar: "نسب النطاقات الطيفية، أكاسيد الحديد، معادن الطين والتغيرات الكيميائية للصخور.",
+    en: "Band ratios, iron oxides, clay minerals and rock alteration signatures.",
+  },
+  energyDesc: {
+    ar: "الأحواض الرسوبية، البنى المحدّبة، التصدعات العميقة ومؤشرات التسرب السطحي.",
+    en: "Sedimentary basins, anticlines, deep structures and surface seepage indicators.",
+  },
+  archaeologyDesc: {
+    ar: "الشذوذات الحرارية، الأنماط الهندسية المنتظمة والتضاريس الدقيقة تحت الرمال.",
+    en: "Thermal anomalies, regular geometric patterns and micro-relief beneath the sand.",
+  },
+
+  newExploration: { ar: "عملية استكشاف جديدة", en: "New exploration" },
+  locationName: { ar: "اسم المنطقة / العنوان", en: "Area name / address" },
+  searchPlaceholder: { ar: "مثال: تعز، الصوالحة، اليمن", en: "e.g. Taiz, Al Sawalha, Yemen" },
+  latitude: { ar: "خط العرض", en: "Latitude" },
+  longitude: { ar: "خط الطول", en: "Longitude" },
+  radius: { ar: "نطاق المسح (كم)", en: "Survey radius (km)" },
+  runAnalysis: { ar: "تشغيل المسح والتحليل", en: "Run survey & analysis" },
+  running: { ar: "جارٍ المسح...", en: "Surveying..." },
+  saveToDb: { ar: "حفظ النتائج في قاعدة البيانات", en: "Save results to database" },
+  saved: { ar: "تم الحفظ", en: "Saved" },
+  explorationCode: { ar: "رقم عملية الاستكشاف", en: "Exploration ID" },
+  potential: { ar: "درجة الإمكانية", en: "Potential score" },
+  confidence: { ar: "مستوى الثقة", en: "Confidence" },
+  summary: { ar: "الخلاصة", en: "Summary" },
+  indicators: { ar: "المؤشرات المستخرجة", en: "Extracted indicators" },
+  layers: { ar: "تقاطع الطبقات", en: "Overlay analysis" },
+  targets: { ar: "النطاقات المرشحة", en: "Candidate targets" },
+  dataSources: { ar: "مصادر البيانات", en: "Data sources" },
+  recommendations: { ar: "التوصيات الفنية", en: "Technical recommendations" },
+  aiInsight: { ar: "التحليل الذكي", en: "Smart analysis" },
+  depth: { ar: "العمق التقديري", en: "Estimated depth" },
+  noResults: { ar: "لا توجد نتائج محفوظة بعد", en: "No saved results yet" },
+  view: { ar: "عرض", en: "View" },
+  delete: { ar: "حذف", en: "Delete" },
+  totalExplorations: { ar: "إجمالي عمليات الاستكشاف", en: "Total explorations" },
+  savedResults: { ar: "النتائج المحفوظة", en: "Saved results" },
+  avgPotential: { ar: "متوسط الإمكانية", en: "Average potential" },
+  byTool: { ar: "حسب الأداة", en: "By tool" },
+  admins: { ar: "المشرفون والصلاحيات", en: "Admins & permissions" },
+  seo: { ar: "إعدادات SEO", en: "SEO settings" },
+  users: { ar: "المستخدمون", en: "Users" },
+  save: { ar: "حفظ", en: "Save" },
+  adminOnly: { ar: "هذه الصفحة للمشرفين فقط", en: "Admins only" },
+  developer: { ar: "المهندس. كنعان الصالحي", en: "Eng. Kanaan Al-Salhi" },
+};
+
+export function useT() {
+  const { lang } = useI18n();
+  return useCallback((key: keyof typeof dict) => dict[key]?.[lang] ?? String(key), [lang]);
+}
+
+type I18nCtx = { lang: Lang; dir: "rtl" | "ltr"; setLang: (l: Lang) => void; toggle: () => void };
+
+const Ctx = createContext<I18nCtx>({ lang: "ar", dir: "rtl", setLang: () => {}, toggle: () => {} });
+
+export function I18nProvider({ children }: { children: ReactNode }) {
+  const [lang, setLangState] = useState<Lang>("ar");
+
+  useEffect(() => {
+    const stored = window.localStorage.getItem("lgg-lang");
+    if (stored === "en" || stored === "ar") setLangState(stored);
+  }, []);
+
+  const setLang = useCallback((l: Lang) => {
+    setLangState(l);
+    window.localStorage.setItem("lgg-lang", l);
+  }, []);
+
+  const dir = lang === "ar" ? "rtl" : "ltr";
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = dir;
+  }, [lang, dir]);
+
+  const value = useMemo(
+    () => ({ lang, dir: dir as "rtl" | "ltr", setLang, toggle: () => setLang(lang === "ar" ? "en" : "ar") }),
+    [lang, dir, setLang],
+  );
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useI18n() {
+  return useContext(Ctx);
+}

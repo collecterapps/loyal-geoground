@@ -219,11 +219,41 @@ function ExplorePage() {
                   onKeyDown={(e) => e.key === "Enter" && doGeocode()}
                   placeholder={t("searchPlaceholder")}
                 />
-                <Button variant="secondary" onClick={doGeocode}>
-                  <Search className="size-4" />
+                <Button variant="secondary" onClick={doGeocode} disabled={searching}>
+                  {searching ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
                 </Button>
               </div>
+
+              {places ? (
+                places.length ? (
+                  <ul className="divide-y overflow-hidden rounded-xl border bg-card/60">
+                    {places.map((pl, i) => (
+                      <li key={`${pl.latitude}-${pl.longitude}-${i}`}>
+                        <button
+                          type="button"
+                          onClick={() => pickPlace(pl)}
+                          className="flex w-full items-start gap-2 px-3 py-2.5 text-start transition-colors hover:bg-accent"
+                        >
+                          <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-medium">{pl.name}</span>
+                            <span className="block truncate text-xs text-muted-foreground">
+                              {[pl.admin1, pl.country].filter(Boolean).join(" · ")} — {pl.latitude.toFixed(4)},{" "}
+                              {pl.longitude.toFixed(4)}
+                            </span>
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="rounded-xl border bg-card/60 px-3 py-2.5 text-sm text-muted-foreground">
+                    {ar ? "لم يتم العثور على نتائج مطابقة" : "No matching locations found"}
+                  </p>
+                )
+              ) : null}
             </div>
+
 
             <MapPicker
               lat={lat}

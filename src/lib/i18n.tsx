@@ -13,7 +13,7 @@ export type Lang = "ar" | "en";
 type Dict = Record<string, { ar: string; en: string }>;
 
 export const dict: Dict = {
-  appName: { ar: "لويال جيوجراوند", en: "Loyal GeoGround" },
+  appName: { ar: "Loyal GeoGround", en: "Loyal GeoGround" },
   tagline: {
     ar: "منصة المسح عبر الأقمار الصناعية واستكشاف الموارد تحت السطحية",
     en: "Satellite survey & subsurface resource exploration platform",

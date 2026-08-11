@@ -140,15 +140,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Sheet>
 
           <Link to="/" className="flex items-center gap-2">
-            <span className="grid size-9 place-items-center rounded-xl gradient-sky text-primary-foreground shadow-soft">
-              <Satellite className="size-5" />
-            </span>
+            <LogoMark size={36} />
             <span className="hidden text-base font-bold sm:block">{t("appName")}</span>
           </Link>
 
           <div className="mx-auto hidden max-w-md flex-1 items-center md:flex">
             <div className="relative w-full">
-              <Search className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -157,24 +154,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     navigate({ to: "/explore/$tool", params: { tool: "groundwater" }, search: { q: query.trim() } });
                 }}
                 placeholder={t("searchPlaceholder")}
-                className="ps-9"
               />
             </div>
           </div>
 
           <div className="ms-auto flex items-center gap-0.5">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="md:hidden"
-              aria-label={t("search")}
-              onClick={() => navigate({ to: "/explore/$tool", params: { tool: "groundwater" } })}
-            >
-              <Search className="size-5" />
-            </Button>
             <Button variant="ghost" size="icon" aria-label={t("share")} onClick={share}>
               <Share2 className="size-5" />
             </Button>
+
             <NotificationsBell />
             <Button variant="ghost" size="icon" aria-label={t("language")} onClick={toggle} className="gap-1">
               <Languages className="size-5" />

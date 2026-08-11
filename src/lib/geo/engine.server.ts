@@ -523,10 +523,20 @@ export async function runSurvey(params: {
   ]);
 
   if (demRes.status !== "fulfilled") {
-    throw new Error("Digital elevation model unavailable: " + (demRes.reason as Error)?.message);
+    throw new Error(
+      "تعذّر جلب نموذج الارتفاع الرقمي من جميع المصادر البديلة / Elevation model unavailable from all fallback providers: " +
+        String((demRes.reason as Error)?.message ?? demRes.reason).slice(0, 300),
+    );
   }
   const dem = demRes.value;
-  sources.push({ name: "Copernicus DEM (GLO-90) — elevation grid", status: "ok", detail: `${dem.n}×${dem.n} samples` });
+  sources.push({
+    name: `${dem.source} — elevation grid`,
+    status: "ok",
+    detail:
+      `${dem.n}×${dem.n} samples` +
+      (dem.fallbacks.length ? ` · fallback used after: ${dem.fallbacks.join(" | ").slice(0, 200)}` : ""),
+  });
+
 
   const terrain = analyzeTerrain(dem);
 

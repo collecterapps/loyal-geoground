@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import {
   Menu,
-  Search,
   Share2,
   Bell,
   Languages,
@@ -16,7 +15,6 @@ import {
   Landmark,
   LayoutDashboard,
   LogOut,
-  Satellite,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -28,6 +26,7 @@ import { useI18n, useT } from "@/lib/i18n";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { PwaInstallButton } from "@/components/PwaInstallButton";
+import { LogoMark } from "@/components/brand/Logo";
 import { cn } from "@/lib/utils";
 
 const toolLinks = [
@@ -86,9 +85,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <SheetContent side={lang === "ar" ? "right" : "left"} className="w-80 p-0">
               <SheetHeader className="border-b p-5">
                 <SheetTitle className="flex items-center gap-2">
-                  <span className="grid size-9 place-items-center rounded-xl gradient-sky text-primary-foreground">
-                    <Satellite className="size-5" />
-                  </span>
+                  <LogoMark size={36} />
                   {t("appName")}
                 </SheetTitle>
               </SheetHeader>

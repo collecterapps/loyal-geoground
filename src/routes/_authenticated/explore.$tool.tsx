@@ -13,9 +13,13 @@ import { useI18n, useT, dict } from "@/lib/i18n";
 import { runSurveyFn, geocodeFn } from "@/lib/geo.functions";
 import { supabase } from "@/integrations/supabase/client";
 import type { AnalysisResult, ToolType } from "@/lib/geo/types";
-import { Loader2, Search } from "lucide-react";
+import { AnalysisTasks, type Task } from "@/components/AnalysisTasks";
+import { Loader2, MapPin, Search } from "lucide-react";
+
+type GeoPlace = { name: string; country?: string; admin1?: string; latitude: number; longitude: number };
 
 const TOOLS = ["groundwater", "minerals", "energy", "archaeology"] as const;
+
 
 export const Route = createFileRoute("/_authenticated/explore/$tool")({
   head: () => ({

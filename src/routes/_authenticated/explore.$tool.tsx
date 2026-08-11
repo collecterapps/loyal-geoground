@@ -291,6 +291,10 @@ function ExplorePage() {
           </CardContent>
         </Card>
 
+        {tasks.length ? <AnalysisTasks tasks={tasks} /> : null}
+
+
+
         {result ? (
           <>
             <ResultView result={result} />

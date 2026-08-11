@@ -1,6 +1,6 @@
 {
   "name": "Loyal GeoGround",
-  "short_name": "GeoGround",
+  "short_name": "Loyal GeoGround",
   "description": "منصة المسح عبر الأقمار الصناعية واستكشاف المياه الجوفية والمعادن ومصادر الطاقة",
   "start_url": "/",
   "display": "standalone",
@@ -8,5 +8,9 @@
   "theme_color": "#0ea5e9",
   "dir": "auto",
   "lang": "ar",
-  "icons": [{ "src": "/favicon.ico", "sizes": "48x48", "type": "image/x-icon" }]
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
 }

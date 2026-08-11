@@ -7,6 +7,8 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { toast } from "sonner";
 import { useI18n, useT } from "@/lib/i18n";
+import { LogoMark } from "@/components/brand/Logo";
+
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
@@ -61,9 +63,11 @@ function ResetPasswordPage() {
   return (
     <div className="flex min-h-dvh items-center justify-center surface-sky px-4">
       <Card className="w-full max-w-md">
-        <CardContent className="space-y-4 p-6">
-          <h1 className="text-xl font-bold">{t("resetPassword")}</h1>
+        <CardContent className="space-y-4 p-6 text-start">
+          <LogoMark size={56} className="mx-auto rounded-2xl shadow-float" />
+          <h1 className="text-center text-xl font-bold">{t("resetPassword")}</h1>
           {!ready ? (
+
             <p className="text-sm text-muted-foreground">
               {ar
                 ? "افتح رابط الاستعادة المُرسل إلى بريدك الإلكتروني لمتابعة تعيين كلمة مرور جديدة."

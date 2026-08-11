@@ -47,18 +47,29 @@ export default function LeafletMap({
   return (
     <MapContainer
       center={[lat, lon]}
-      zoom={12}
+      zoom={15}
+      minZoom={3}
+      maxZoom={21}
+      zoomSnap={0.25}
+      zoomDelta={0.5}
+      wheelPxPerZoomLevel={90}
       style={{ height, width: "100%", borderRadius: "0.9rem" }}
       scrollWheelZoom
     >
       <TileLayer
         attribution="&copy; Esri, Maxar, Earthstar Geographics"
         url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+        maxNativeZoom={19}
+        maxZoom={21}
+        detectRetina
       />
       <TileLayer
-        url="https://stamen-tiles.a.ssl.fastly.net/toner-labels/{z}/{x}/{y}.png"
-        opacity={0.35}
+        url="https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"
+        maxNativeZoom={19}
+        maxZoom={21}
+        opacity={0.75}
       />
+
       <Recenter lat={lat} lon={lon} />
       {onPick ? <ClickHandler onPick={onPick} /> : null}
       <Marker position={[lat, lon]} icon={pin} />

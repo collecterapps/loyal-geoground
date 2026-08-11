@@ -13,9 +13,13 @@ import { useI18n, useT, dict } from "@/lib/i18n";
 import { runSurveyFn, geocodeFn } from "@/lib/geo.functions";
 import { supabase } from "@/integrations/supabase/client";
 import type { AnalysisResult, ToolType } from "@/lib/geo/types";
-import { Loader2, Search } from "lucide-react";
+import { AnalysisTasks, type Task } from "@/components/AnalysisTasks";
+import { Loader2, MapPin, Search } from "lucide-react";
+
+type GeoPlace = { name: string; country?: string; admin1?: string; latitude: number; longitude: number };
 
 const TOOLS = ["groundwater", "minerals", "energy", "archaeology"] as const;
+
 
 export const Route = createFileRoute("/_authenticated/explore/$tool")({
   head: () => ({
@@ -45,29 +49,79 @@ function ExplorePage() {
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<AnalysisResult | null>(null);
+  const [places, setPlaces] = useState<GeoPlace[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [tasks, setTasks] = useState<Task[]>([]);
+
+  const baseTasks = (): Task[] => [
+    { key: "dem", label: t("taskDem"), status: "pending" },
+    { key: "climate", label: t("taskClimate"), status: "pending" },
+    { key: "spectral", label: t("taskSpectral"), status: "pending" },
+    { key: "indices", label: t("taskIndices"), status: "pending" },
+    { key: "targets", label: t("taskTargets"), status: "pending" },
+  ];
+
+  const setTask = (key: string, status: Task["status"], detail?: string) =>
+    setTasks((prev) => prev.map((x) => (x.key === key ? { ...x, status, detail } : x)));
 
   const doGeocode = async () => {
     if (place.trim().length < 2) return;
-    const res = await geocodeFn({ data: { query: place.trim(), lang } });
-    const first = res.places?.[0];
-    if (!first) {
-      toast.error(ar ? "لم يتم العثور على المنطقة" : "Location not found");
-      return;
+    setSearching(true);
+    setPlaces(null);
+    try {
+      const res = await geocodeFn({ data: { query: place.trim(), lang } });
+      setPlaces(res.places ?? []);
+    } catch (e) {
+      setPlaces([]);
+      toast.error((e as Error).message.slice(0, 140));
+    } finally {
+      setSearching(false);
     }
-    setLat(Number(first.latitude.toFixed(6)));
-    setLon(Number(first.longitude.toFixed(6)));
-    toast.success(first.name);
+  };
+
+  const pickPlace = (pl: GeoPlace) => {
+    setLat(Number(pl.latitude.toFixed(6)));
+    setLon(Number(pl.longitude.toFixed(6)));
+    setPlace(pl.name);
+    setPlaces(null);
   };
 
   const run = async () => {
     setBusy(true);
     setResult(null);
+    setTasks(baseTasks());
+    const timers = [
+      setTimeout(() => setTask("dem", "running"), 0),
+      setTimeout(() => setTask("climate", "running"), 900),
+      setTimeout(() => setTask("spectral", "running"), 1800),
+    ];
     try {
-      const r = await runSurveyFn({ data: { tool: toolType, latitude: lat, longitude: lon, radiusKm: radius } });
-      setResult(r as AnalysisResult);
+      const r = (await runSurveyFn({
+        data: { tool: toolType, latitude: lat, longitude: lon, radiusKm: radius },
+      })) as AnalysisResult;
+      timers.forEach(clearTimeout);
+
+      const src = (needle: string) => r.sources.find((s) => s.name.toLowerCase().includes(needle));
+      const dem = src("elevation");
+      const clim = src("era5");
+      const spec = src("sentinel");
+      setTask(
+        "dem",
+        dem?.detail?.includes("fallback") ? "fallback" : "done",
+        `${dem?.name ?? ""} ${dem?.detail ?? ""}`.trim(),
+      );
+      setTask("climate", clim?.status === "ok" ? "done" : "failed", clim?.detail);
+      setTask("spectral", spec?.status === "ok" ? "done" : "failed", spec?.detail);
+      setTask("indices", "done", `${r.indicators.length} ${ar ? "مؤشراً" : "indicators"} · ${r.overlay.length} ${ar ? "طبقة" : "layers"}`);
+      setTask("targets", "done", `${r.targets.length} ${ar ? "نطاقاً مرشحاً" : "candidate targets"}`);
+
+      setResult(r);
       toast.success(ar ? "اكتمل المسح والتحليل" : "Survey completed");
     } catch (e) {
-      toast.error((e as Error).message.slice(0, 160));
+      timers.forEach(clearTimeout);
+      const msg = (e as Error).message.slice(0, 300);
+      setTasks((prev) => prev.map((x) => (x.status === "running" || x.status === "pending" ? { ...x, status: "failed", detail: msg } : x)));
+      toast.error(msg);
     } finally {
       setBusy(false);
     }
@@ -102,14 +156,26 @@ function ExplorePage() {
       toast.error(error?.message ?? "error");
       return;
     }
-    const { error: rErr } = await supabase.from("exploration_results").insert({
-      exploration_id: exp.id,
-      user_id: uid,
-      kind: toolType,
-      confidence: result.confidence,
-      summary: ar ? result.summaryAr : result.summaryEn,
-      data: JSON.parse(JSON.stringify(result)),
-    });
+    const { error: rErr } = await supabase.from("exploration_results").insert([
+      {
+        exploration_id: exp.id,
+        user_id: uid,
+        kind: toolType,
+        confidence: result.confidence,
+        summary: ar ? result.summaryAr : result.summaryEn,
+        data: JSON.parse(JSON.stringify(result)),
+      },
+      {
+        exploration_id: exp.id,
+        user_id: uid,
+        kind: "layers",
+        confidence: result.potential,
+        summary: result.overlay.map((o) => `${ar ? o.nameAr : o.nameEn}: ${o.value}`).join(" | "),
+        data: JSON.parse(
+          JSON.stringify({ overlay: result.overlay, indicators: result.indicators, targets: result.targets, raw: result.raw }),
+        ),
+      },
+    ]);
     setSaving(false);
     if (rErr) {
       toast.error(rErr.message);
@@ -118,6 +184,7 @@ function ExplorePage() {
     toast.success(`${t("saved")} · ${exp.code}`);
     navigate({ to: "/exploration/$id", params: { id: exp.id } });
   };
+
 
   return (
     <AppShell>
@@ -152,11 +219,41 @@ function ExplorePage() {
                   onKeyDown={(e) => e.key === "Enter" && doGeocode()}
                   placeholder={t("searchPlaceholder")}
                 />
-                <Button variant="secondary" onClick={doGeocode}>
-                  <Search className="size-4" />
+                <Button variant="secondary" onClick={doGeocode} disabled={searching}>
+                  {searching ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
                 </Button>
               </div>
+
+              {places ? (
+                places.length ? (
+                  <ul className="divide-y overflow-hidden rounded-xl border bg-card/60">
+                    {places.map((pl, i) => (
+                      <li key={`${pl.latitude}-${pl.longitude}-${i}`}>
+                        <button
+                          type="button"
+                          onClick={() => pickPlace(pl)}
+                          className="flex w-full items-start gap-2 px-3 py-2.5 text-start transition-colors hover:bg-accent"
+                        >
+                          <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-medium">{pl.name}</span>
+                            <span className="block truncate text-xs text-muted-foreground">
+                              {[pl.admin1, pl.country].filter(Boolean).join(" · ")} — {pl.latitude.toFixed(4)},{" "}
+                              {pl.longitude.toFixed(4)}
+                            </span>
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="rounded-xl border bg-card/60 px-3 py-2.5 text-sm text-muted-foreground">
+                    {ar ? "لم يتم العثور على نتائج مطابقة" : "No matching locations found"}
+                  </p>
+                )
+              ) : null}
             </div>
+
 
             <MapPicker
               lat={lat}
@@ -193,6 +290,10 @@ function ExplorePage() {
             </Button>
           </CardContent>
         </Card>
+
+        {tasks.length ? <AnalysisTasks tasks={tasks} /> : null}
+
+
 
         {result ? (
           <>

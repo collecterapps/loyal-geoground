@@ -44,11 +44,13 @@ export function PwaInstallButton() {
   return (
     <Button
       onClick={handle}
-      size="lg"
-      className="fixed bottom-22 end-4 z-50 gap-2 rounded-full shadow-float md:bottom-6"
+      size="sm"
+      aria-label={installed || !deferred ? t("update") : t("install")}
+      className="fixed bottom-24 end-1.5 z-50 h-9 gap-1.5 rounded-full px-3 shadow-float md:bottom-4 md:end-2"
     >
-      {installed || !deferred ? <RefreshCw className="size-4" /> : <Download className="size-4" />}
-      <span className="text-sm font-semibold">{installed || !deferred ? t("update") : t("install")}</span>
+      {installed || !deferred ? <RefreshCw className="size-3.5" /> : <Download className="size-3.5" />}
+      <span className="text-[11px] font-semibold">{installed || !deferred ? t("update") : t("install")}</span>
     </Button>
   );
 }
+

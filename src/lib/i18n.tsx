@@ -13,7 +13,7 @@ export type Lang = "ar" | "en";
 type Dict = Record<string, { ar: string; en: string }>;
 
 export const dict: Dict = {
-  appName: { ar: "لويال جيوجراوند", en: "Loyal GeoGround" },
+  appName: { ar: "Loyal GeoGround", en: "Loyal GeoGround" },
   tagline: {
     ar: "منصة المسح عبر الأقمار الصناعية واستكشاف الموارد تحت السطحية",
     en: "Satellite survey & subsurface resource exploration platform",
@@ -106,6 +106,30 @@ export const dict: Dict = {
   save: { ar: "حفظ", en: "Save" },
   adminOnly: { ar: "هذه الصفحة للمشرفين فقط", en: "Admins only" },
   developer: { ar: "المهندس. كنعان الصالحي", en: "Eng. Kanaan Al-Salhi" },
+
+  taskList: { ar: "قائمة مهام التحليل", en: "Analysis task list" },
+  taskDem: { ar: "جلب نموذج الارتفاع الرقمي (DEM)", en: "Fetch digital elevation model (DEM)" },
+  taskClimate: { ar: "تحليل إعادة التحليل المناخي والهيدرولوجي", en: "Climate & hydrology reanalysis" },
+  taskSpectral: { ar: "معالجة مرئيات Sentinel-2 والنسب الطيفية", en: "Sentinel-2 imagery & band ratios" },
+  taskIndices: { ar: "استخراج المؤشرات وتقاطع الطبقات", en: "Index extraction & overlay analysis" },
+  taskTargets: { ar: "ترتيب النطاقات المرشحة وتقدير الأعماق", en: "Target ranking & depth estimation" },
+  taskPending: { ar: "بالانتظار", en: "Pending" },
+  taskRunning: { ar: "جارٍ التنفيذ", en: "Running" },
+  taskDone: { ar: "مكتملة", en: "Completed" },
+  taskFailed: { ar: "تعذّر التنفيذ", en: "Failed" },
+  taskFallback: { ar: "تم استخدام مصدر بديل", en: "Fallback source used" },
+  searchResults: { ar: "نتائج البحث عن المنطقة", en: "Location search results" },
+  noPlaces: { ar: "لم يتم العثور على نتائج مطابقة", en: "No matching locations found" },
+  downloadReport: { ar: "تنزيل التقرير (DOCX)", en: "Download report (DOCX)" },
+  preparingReport: { ar: "جارٍ تجهيز التقرير...", en: "Preparing report..." },
+  downloadLogo: { ar: "تنزيل شعار المنصة", en: "Download platform logo" },
+  savedLayers: { ar: "الطبقات المحفوظة", en: "Saved layers" },
+  verifying: { ar: "جارٍ التحقق من البيانات...", en: "Validating your details..." },
+  authenticating: { ar: "جارٍ المصادقة مع الخادم...", en: "Authenticating with the server..." },
+  loadingProfile: { ar: "جارٍ تحميل ملف الحساب...", en: "Loading your profile..." },
+  sendingLink: { ar: "جارٍ إرسال رابط الاستعادة...", en: "Sending the reset link..." },
+  done: { ar: "اكتمل", en: "Done" },
+
 };
 
 export function useT() {

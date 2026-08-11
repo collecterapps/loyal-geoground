@@ -38,7 +38,57 @@ export type DemGrid = {
   z: number[]; // row-major n*n
 };
 
-export async function fetchDem(lat: number, lon: number, radiusKm: number, n = 9): Promise<DemGrid> {
+async function demOpenMeteo(pts: [number, number][]): Promise<number[]> {
+  const url =
+    "https://api.open-meteo.com/v1/elevation?latitude=" +
+    pts.map((p) => p[0].toFixed(5)).join(",") +
+    "&longitude=" +
+    pts.map((p) => p[1].toFixed(5)).join(",");
+  const res = await jsonFetch<{ elevation: number[] }>(url);
+  if (!res.elevation?.length) throw new Error("empty elevation payload");
+  return res.elevation;
+}
+
+async function demOpenTopoData(pts: [number, number][], dataset: string): Promise<number[]> {
+  // OpenTopoData allows 100 locations per request.
+  const out: number[] = [];
+  for (let i = 0; i < pts.length; i += 100) {
+    const chunk = pts.slice(i, i + 100);
+    const locations = chunk.map((p) => `${p[0].toFixed(5)},${p[1].toFixed(5)}`).join("|");
+    const r = await jsonFetch<{ results: { elevation: number | null }[] }>(
+      `https://api.opentopodata.org/v1/${dataset}?locations=${encodeURIComponent(locations)}`,
+      undefined,
+      25000,
+    );
+    for (const x of r.results) out.push(typeof x.elevation === "number" ? x.elevation : 0);
+    if (i + 100 < pts.length) await new Promise((r2) => setTimeout(r2, 1100)); // 1 req/s policy
+  }
+  if (!out.length) throw new Error("empty opentopodata payload");
+  return out;
+}
+
+async function demOpenElevation(pts: [number, number][]): Promise<number[]> {
+  const r = await jsonFetch<{ results: { elevation: number }[] }>(
+    "https://api.open-elevation.com/api/v1/lookup",
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ locations: pts.map((p) => ({ latitude: p[0], longitude: p[1] })) }),
+    },
+    30000,
+  );
+  if (!r.results?.length) throw new Error("empty open-elevation payload");
+  return r.results.map((x) => x.elevation);
+}
+
+export type DemSourceName = "Copernicus DEM (Open-Meteo)" | "SRTM 90m (OpenTopoData)" | "ASTER GDEM (OpenTopoData)" | "Open-Elevation (SRTM)";
+
+export async function fetchDem(
+  lat: number,
+  lon: number,
+  radiusKm: number,
+  n = 9,
+): Promise<DemGrid & { source: DemSourceName; fallbacks: string[] }> {
   const dLat = radiusKm / 111;
   const dLon = radiusKm / (111 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
   const lats: number[] = [];
@@ -50,20 +100,28 @@ export async function fetchDem(lat: number, lon: number, radiusKm: number, n = 9
   const pts: [number, number][] = [];
   for (const la of lats) for (const lo of lons) pts.push([la, lo]);
 
-  const url =
-    "https://api.open-meteo.com/v1/elevation?latitude=" +
-    pts.map((p) => p[0].toFixed(5)).join(",") +
-    "&longitude=" +
-    pts.map((p) => p[1].toFixed(5)).join(",");
-  const res = await jsonFetch<{ elevation: number[] }>(url);
-  return {
-    n,
-    spacingM: ((2 * radiusKm) / (n - 1)) * 1000,
-    lats,
-    lons,
-    z: res.elevation,
-  };
+  const providers: { name: DemSourceName; run: () => Promise<number[]> }[] = [
+    { name: "Copernicus DEM (Open-Meteo)", run: () => demOpenMeteo(pts) },
+    { name: "SRTM 90m (OpenTopoData)", run: () => demOpenTopoData(pts, "srtm90m") },
+    { name: "ASTER GDEM (OpenTopoData)", run: () => demOpenTopoData(pts, "aster30m") },
+    { name: "Open-Elevation (SRTM)", run: () => demOpenElevation(pts) },
+  ];
+
+  const fallbacks: string[] = [];
+  for (const p of providers) {
+    try {
+      const z = await p.run();
+      if (z.length !== pts.length || z.every((v) => v === z[0])) {
+        throw new Error("degenerate elevation grid");
+      }
+      return { n, spacingM: ((2 * radiusKm) / (n - 1)) * 1000, lats, lons, z, source: p.name, fallbacks };
+    } catch (e) {
+      fallbacks.push(`${p.name}: ${(e as Error).message.slice(0, 90)}`);
+    }
+  }
+  throw new Error(fallbacks.join(" | "));
 }
+
 
 export type TerrainMetrics = {
   elevationMean: number;
@@ -465,10 +523,20 @@ export async function runSurvey(params: {
   ]);
 
   if (demRes.status !== "fulfilled") {
-    throw new Error("Digital elevation model unavailable: " + (demRes.reason as Error)?.message);
+    throw new Error(
+      "تعذّر جلب نموذج الارتفاع الرقمي من جميع المصادر البديلة / Elevation model unavailable from all fallback providers: " +
+        String((demRes.reason as Error)?.message ?? demRes.reason).slice(0, 300),
+    );
   }
   const dem = demRes.value;
-  sources.push({ name: "Copernicus DEM (GLO-90) — elevation grid", status: "ok", detail: `${dem.n}×${dem.n} samples` });
+  sources.push({
+    name: `${dem.source} — elevation grid`,
+    status: "ok",
+    detail:
+      `${dem.n}×${dem.n} samples` +
+      (dem.fallbacks.length ? ` · fallback used after: ${dem.fallbacks.join(" | ").slice(0, 200)}` : ""),
+  });
+
 
   const terrain = analyzeTerrain(dem);
 

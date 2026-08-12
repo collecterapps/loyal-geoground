@@ -52,7 +52,7 @@ export const SENTINEL_HOSTS = [
   { name: "Sentinel Hub (services)", token: "https://services.sentinel-hub.com/oauth/token", api: "https://services.sentinel-hub.com" },
 ] as const;
 
-export async function requestSentinelToken(creds: SentinelCreds): Promise<{ token: string; api: string; host: string } | { error: string; status?: number }> {
+export async function requestSentinelToken(creds: SentinelCreds): Promise<{ token: string; api: string; host: string } | { error: string; status?: number | undefined }> {
   let lastError = "no token endpoint reachable";
   let lastStatus: number | undefined;
   for (const host of SENTINEL_HOSTS) {

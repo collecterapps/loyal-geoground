@@ -5,10 +5,10 @@ import { ResultView } from "@/components/ResultView";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import type { AnalysisResult } from "@/lib/geo/types";
-import { buildExplorationDocx, downloadBlob } from "@/lib/report";
+import { buildExplorationDocx, buildExplorationXlsx, downloadBlob } from "@/lib/report";
 import { useT } from "@/lib/i18n";
 import { toast } from "sonner";
-import { FileDown, Loader2 } from "lucide-react";
+import { FileDown, FileSpreadsheet, Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/exploration/$id")({
   head: () => ({

@@ -1,0 +1,20 @@
+# Loyal GeoGround
+
+> منصة مسح واستكشاف عبر الأقمار الصناعية: المياه الجوفية، المعادن، موارد الطاقة، والمدن والمباني المدفونة.
+> Satellite survey & subsurface exploration platform: groundwater, minerals, energy resources and buried structures.
+
+Site: https://loyal-geoground.lovable.app
+Owner: Eng. Kanaan Al-Salehy © 2026
+
+## Tools
+- /explore/groundwater — Groundwater: TWI, lineaments, drainage, recharge, NDWI/NDMI.
+- /explore/minerals — Minerals: iron-oxide (B04/B02), ferrous (B11/B08), clay (B11/B12), roughness.
+- /explore/energy — Energy: basin flatness, closure, deep faults, surface brightness anomalies.
+- /explore/archaeology — Buried cities: micro-relief, thermal contrast, geometric anomalies.
+
+## Data sources
+Copernicus Sentinel-2 L2A, Landsat, Copernicus DEM / SRTM / ASTER GDEM, ERA5-Land reanalysis,
+NASA POWER, NASA GIBS (VIIRS true colour, MODIS land surface temperature), Esri World Imagery.
+
+## Reports
+Every exploration can be exported as DOCX and XLSX with maps, indicators, targets and recommendations.

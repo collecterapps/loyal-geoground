@@ -476,17 +476,20 @@ export async function fetchSpectral(
   };
 
   try {
-    const r = await jsonFetch<{
-      data: { outputs: { default: { bands: Record<string, { stats: { mean: number } }> } } }[];
-    }>(
-      "https://services.sentinel-hub.com/api/v1/statistics",
-      {
-        method: "POST",
-        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-        body: JSON.stringify(body),
-      },
-      45000,
+    const r = await withRetry("Sentinel statistics", () =>
+      jsonFetch<{
+        data: { outputs: { default: { bands: Record<string, { stats: { mean: number } }> } } }[];
+      }>(
+        `${auth.api}/api/v1/statistics`,
+        {
+          method: "POST",
+          headers: { authorization: `Bearer ${auth.token}`, "content-type": "application/json" },
+          body: JSON.stringify(body),
+        },
+        45000,
+      ),
     );
+
     const bands = r.data?.[0]?.outputs?.default?.bands;
     if (!bands) return { available: false, detail: "no cloud-free scenes in the last 12 months" };
     const g = (i: number) => {

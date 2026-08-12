@@ -659,14 +659,30 @@ export async function runSurvey(params: {
 }): Promise<AnalysisResult> {
   const { tool, latitude, longitude, radiusKm } = params;
   const sources: AnalysisResult["sources"] = [];
+  const events: NonNullable<AnalysisResult["events"]> = [];
+  const t0 = Date.now();
+  const ev = (
+    step: string,
+    status: "queued" | "running" | "done" | "fallback" | "failed",
+    messageAr: string,
+    messageEn: string,
+  ) => events.push({ step, status, messageAr, messageEn, at: new Date().toISOString(), ms: Date.now() - t0 });
+
+  for (const s of ["dem", "climate", "spectral", "indices", "targets"]) {
+    ev(s, "queued", "في قائمة الانتظار", "Queued");
+  }
+  ev("dem", "running", "جارٍ جلب نموذج الارتفاع الرقمي", "Fetching digital elevation model");
+  ev("climate", "running", "جارٍ التحليل المناخي والهيدرولوجي", "Running climate & hydrology analysis");
+  ev("spectral", "running", "جارٍ معالجة مرئيات Sentinel-2", "Processing Sentinel-2 imagery");
 
   const [demRes, climRes, specRes] = await Promise.allSettled([
     fetchDem(latitude, longitude, radiusKm),
-    fetchClimate(latitude, longitude),
+    fetchClimateResilient(latitude, longitude),
     fetchSpectral(latitude, longitude, radiusKm),
   ]);
 
   if (demRes.status !== "fulfilled") {
+    ev("dem", "failed", "تعذّر جلب نموذج الارتفاع من كل المصادر", "Elevation model unavailable from all providers");
     throw new Error(
       "تعذّر جلب نموذج الارتفاع الرقمي من جميع المصادر البديلة / Elevation model unavailable from all fallback providers: " +
         String((demRes.reason as Error)?.message ?? demRes.reason).slice(0, 300),
@@ -680,27 +696,43 @@ export async function runSurvey(params: {
       `${dem.n}×${dem.n} samples` +
       (dem.fallbacks.length ? ` · fallback used after: ${dem.fallbacks.join(" | ").slice(0, 200)}` : ""),
   });
-
+  ev(
+    "dem",
+    dem.fallbacks.length ? "fallback" : "done",
+    `${dem.source} — شبكة ${dem.n}×${dem.n}` + (dem.fallbacks.length ? ` (بعد تعذّر: ${dem.fallbacks.join(" | ").slice(0, 160)})` : ""),
+    `${dem.source} — ${dem.n}×${dem.n} grid` + (dem.fallbacks.length ? ` (after: ${dem.fallbacks.join(" | ").slice(0, 160)})` : ""),
+  );
 
   const terrain = analyzeTerrain(dem);
 
-  const climate: ClimateMetrics =
-    climRes.status === "fulfilled"
-      ? climRes.value
-      : {
-          annualPrecipMm: 0,
-          rainyDays: 0,
-          tempMeanC: 0,
-          diurnalRangeC: 0,
-          soilMoistureMean: 0,
-          soilTempMeanC: 0,
-          aridityIndex: 0,
-        };
+  const climOk = climRes.status === "fulfilled";
+  const climate: ClimateMetrics = climOk
+    ? climRes.value.metrics
+    : {
+        annualPrecipMm: 0,
+        rainyDays: 0,
+        tempMeanC: 0,
+        diurnalRangeC: 0,
+        soilMoistureMean: 0,
+        soilTempMeanC: 0,
+        aridityIndex: 0,
+      };
+  const climFallbacks = climOk ? climRes.value.fallbacks : [];
   sources.push({
-    name: "ERA5-Land reanalysis (rainfall, soil moisture, soil temperature)",
-    status: climRes.status === "fulfilled" ? "ok" : "unavailable",
-    detail: climRes.status === "fulfilled" ? "12-month window" : String((climRes as PromiseRejectedResult).reason).slice(0, 120),
+    name: climOk ? climRes.value.source : "ERA5-Land reanalysis (rainfall, soil moisture, soil temperature)",
+    status: climOk ? "ok" : "unavailable",
+    detail: climOk
+      ? climFallbacks.length
+        ? `fallback used after: ${climFallbacks.join(" | ").slice(0, 180)}`
+        : "12-month window"
+      : String((climRes as PromiseRejectedResult).reason).slice(0, 160),
   });
+  ev(
+    "climate",
+    climOk ? (climFallbacks.length ? "fallback" : "done") : "failed",
+    climOk ? `المصدر: ${climRes.value.source}` : `تعذّر التحليل المناخي: ${String((climRes as PromiseRejectedResult).reason).slice(0, 150)}`,
+    climOk ? `Source: ${climRes.value.source}` : `Climate analysis failed: ${String((climRes as PromiseRejectedResult).reason).slice(0, 150)}`,
+  );
 
   const spec: SpectralMetrics = specRes.status === "fulfilled" ? specRes.value : { available: false, detail: "request failed" };
   sources.push({
@@ -708,6 +740,13 @@ export async function runSurvey(params: {
     status: spec.available ? "ok" : "unavailable",
     detail: spec.available ? "band ratios & indices over 12 months" : spec.detail,
   });
+  ev(
+    "spectral",
+    spec.available ? "done" : "failed",
+    spec.available ? "تم استخراج النسب الطيفية من Sentinel-2" : `تعذّرت المعالجة الطيفية: ${spec.detail ?? ""}`.slice(0, 220),
+    spec.available ? "Sentinel-2 band ratios extracted" : `Spectral processing unavailable: ${spec.detail ?? ""}`.slice(0, 220),
+  );
+
 
   const { potential, indicators } = score(tool, terrain, climate, spec);
   const targets: TargetZone[] = buildTargets(dem, terrain, tool);

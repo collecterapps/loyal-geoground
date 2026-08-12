@@ -42,6 +42,16 @@ export type AnalysisResult = {
   recommendationsAr: string[];
   recommendationsEn: string[];
   sources: { name: string; status: "ok" | "unavailable"; detail?: string | undefined }[];
+  events?:
+    | {
+        step: string;
+        status: "queued" | "running" | "done" | "fallback" | "failed";
+        messageAr: string;
+        messageEn: string;
+        at: string;
+        ms: number;
+      }[]
+    | undefined;
   raw: RawBundle;
   generatedAt: string;
 };

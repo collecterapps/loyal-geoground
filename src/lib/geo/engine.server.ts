@@ -755,6 +755,8 @@ export async function runSurvey(params: {
     t.depthMinM = dMin;
     t.depthMaxM = dMax;
   }
+  ev("indices", "done", `تم استخراج ${indicators.length} مؤشراً وتقاطع الطبقات`, `${indicators.length} indicators extracted and layers intersected`);
+  ev("targets", "done", `تم ترتيب ${targets.length} نطاقات مرشحة (${dMin}–${dMax} م)`, `${targets.length} candidate targets ranked (${dMin}–${dMax} m)`);
 
   const confidence = Math.round(
     100 *

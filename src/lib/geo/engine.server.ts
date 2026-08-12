@@ -144,19 +144,23 @@ export async function fetchDem(
     { name: "Open-Elevation (SRTM)", run: () => demOpenElevation(pts) },
   ];
 
-  const fallbacks: string[] = [];
-  for (const p of providers) {
-    try {
-      const z = await p.run();
-      if (z.length !== pts.length || z.every((v) => v === z[0])) {
-        throw new Error("degenerate elevation grid");
+  const cacheKey = `dem:${lat.toFixed(4)},${lon.toFixed(4)},${radiusKm},${n}`;
+  return cached(cacheKey, 24 * 3600_000, async () => {
+    const fallbacks: string[] = [];
+    for (const p of providers) {
+      try {
+        // Throttled providers (daily request limits) get an exponential backoff.
+        const z = await withRetry(p.name, p.run, 3, 1200);
+        if (z.length !== pts.length || z.every((v) => v === z[0])) {
+          throw new Error("degenerate elevation grid");
+        }
+        return { n, spacingM: ((2 * radiusKm) / (n - 1)) * 1000, lats, lons, z, source: p.name, fallbacks };
+      } catch (e) {
+        fallbacks.push(`${p.name}: ${(e as Error).message.slice(0, 90)}`);
       }
-      return { n, spacingM: ((2 * radiusKm) / (n - 1)) * 1000, lats, lons, z, source: p.name, fallbacks };
-    } catch (e) {
-      fallbacks.push(`${p.name}: ${(e as Error).message.slice(0, 90)}`);
     }
-  }
-  throw new Error(fallbacks.join(" | "));
+    throw new Error(fallbacks.join(" | "));
+  });
 }
 
 

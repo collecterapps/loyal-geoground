@@ -14,6 +14,42 @@ const std = (a: number[]) => {
 };
 const round = (v: number, d = 3) => Number(v.toFixed(d));
 
+/* ---------------- caching + retry/backoff infrastructure ------------- */
+
+type CacheEntry = { value: unknown; at: number };
+const memCache = new Map<string, CacheEntry>();
+
+export async function cached<T>(key: string, ttlMs: number, run: () => Promise<T>): Promise<T> {
+  const hit = memCache.get(key);
+  if (hit && Date.now() - hit.at < ttlMs) return hit.value as T;
+  const value = await run();
+  memCache.set(key, { value, at: Date.now() });
+  if (memCache.size > 200) {
+    const oldest = [...memCache.entries()].sort((a, b) => a[1].at - b[1].at)[0];
+    if (oldest) memCache.delete(oldest[0]);
+  }
+  return value;
+}
+
+const RETRYABLE = /(429|rate limit|request limit|limit exceeded|too many requests|timeout|abort|503|502|504)/i;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Exponential backoff with jitter, only for throttling / transient errors. */
+export async function withRetry<T>(label: string, run: () => Promise<T>, attempts = 3, baseMs = 900): Promise<T> {
+  let last: unknown;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return await run();
+    } catch (e) {
+      last = e;
+      const msg = (e as Error).message ?? String(e);
+      if (i === attempts - 1 || !RETRYABLE.test(msg)) break;
+      await sleep(Math.round(baseMs * 2 ** i * (0.75 + Math.random() * 0.5)));
+    }
+  }
+  throw new Error(`${label}: ${(last as Error)?.message ?? String(last)}`);
+}
+
 async function jsonFetch<T>(url: string, init?: RequestInit, timeoutMs = 20000): Promise<T> {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -25,6 +61,7 @@ async function jsonFetch<T>(url: string, init?: RequestInit, timeoutMs = 20000):
     clearTimeout(t);
   }
 }
+
 
 /* ------------------------------------------------------------------ */
 /* 1. Digital elevation model (Open-Meteo elevation / Copernicus DEM)  */
@@ -107,19 +144,23 @@ export async function fetchDem(
     { name: "Open-Elevation (SRTM)", run: () => demOpenElevation(pts) },
   ];
 
-  const fallbacks: string[] = [];
-  for (const p of providers) {
-    try {
-      const z = await p.run();
-      if (z.length !== pts.length || z.every((v) => v === z[0])) {
-        throw new Error("degenerate elevation grid");
+  const cacheKey = `dem:${lat.toFixed(4)},${lon.toFixed(4)},${radiusKm},${n}`;
+  return cached(cacheKey, 24 * 3600_000, async () => {
+    const fallbacks: string[] = [];
+    for (const p of providers) {
+      try {
+        // Throttled providers (daily request limits) get an exponential backoff.
+        const z = await withRetry(p.name, p.run, 3, 1200);
+        if (z.length !== pts.length || z.every((v) => v === z[0])) {
+          throw new Error("degenerate elevation grid");
+        }
+        return { n, spacingM: ((2 * radiusKm) / (n - 1)) * 1000, lats, lons, z, source: p.name, fallbacks };
+      } catch (e) {
+        fallbacks.push(`${p.name}: ${(e as Error).message.slice(0, 90)}`);
       }
-      return { n, spacingM: ((2 * radiusKm) / (n - 1)) * 1000, lats, lons, z, source: p.name, fallbacks };
-    } catch (e) {
-      fallbacks.push(`${p.name}: ${(e as Error).message.slice(0, 90)}`);
     }
-  }
-  throw new Error(fallbacks.join(" | "));
+    throw new Error(fallbacks.join(" | "));
+  });
 }
 
 
@@ -203,6 +244,101 @@ export type ClimateMetrics = {
   aridityIndex: number;
 };
 
+export type ClimateOutcome = { metrics: ClimateMetrics; source: string; fallbacks: string[] };
+
+/**
+ * Climate / hydrology with retry, caching and a live-forecast fallback so a
+ * temporary archive outage never blocks the survey.
+ */
+export async function fetchClimateResilient(lat: number, lon: number): Promise<ClimateOutcome> {
+  return cached(`clim:${lat.toFixed(3)},${lon.toFixed(3)}`, 6 * 3600_000, async () => {
+    const fallbacks: string[] = [];
+    try {
+      const metrics = await withRetry("ERA5 archive", () => fetchClimate(lat, lon), 3, 800);
+      return { metrics, source: "ERA5-Land reanalysis (Open-Meteo archive)", fallbacks };
+    } catch (e) {
+      fallbacks.push(`ERA5 archive: ${(e as Error).message.slice(0, 110)}`);
+    }
+    try {
+      const metrics = await withRetry("Open-Meteo forecast (92d)", () => fetchClimateForecast(lat, lon), 2, 800);
+      return { metrics, source: "Open-Meteo forecast reanalysis (92-day window)", fallbacks };
+    } catch (e) {
+      fallbacks.push(`forecast API: ${(e as Error).message.slice(0, 110)}`);
+    }
+    const metrics = await withRetry("NASA POWER", () => fetchClimateNasaPower(lat, lon), 2, 800);
+    return { metrics, source: "NASA POWER daily climatology", fallbacks };
+  });
+}
+
+/** 92-day rolling window from the forecast API, scaled to a yearly estimate. */
+async function fetchClimateForecast(lat: number, lon: number): Promise<ClimateMetrics> {
+  const url =
+    `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&past_days=92&forecast_days=1` +
+    `&daily=precipitation_sum,temperature_2m_max,temperature_2m_min,et0_fao_evapotranspiration` +
+    `&hourly=soil_moisture_0_to_7cm,soil_temperature_0_to_7cm&timezone=UTC`;
+  const r = await jsonFetch<{
+    daily: {
+      precipitation_sum: (number | null)[];
+      temperature_2m_max: (number | null)[];
+      temperature_2m_min: (number | null)[];
+      et0_fao_evapotranspiration: (number | null)[];
+    };
+    hourly: { soil_moisture_0_to_7cm: (number | null)[]; soil_temperature_0_to_7cm: (number | null)[] };
+  }>(url, undefined, 25000);
+  const nn = (a: (number | null)[] | undefined) => (a ?? []).filter((v): v is number => typeof v === "number");
+  const precip = nn(r.daily?.precipitation_sum);
+  const tmax = nn(r.daily?.temperature_2m_max);
+  const tmin = nn(r.daily?.temperature_2m_min);
+  const et0 = nn(r.daily?.et0_fao_evapotranspiration);
+  const sm = nn(r.hourly?.soil_moisture_0_to_7cm);
+  const st = nn(r.hourly?.soil_temperature_0_to_7cm);
+  if (!precip.length) throw new Error("empty forecast payload");
+  const scale = 365 / precip.length;
+  const annual = precip.reduce((s, v) => s + v, 0) * scale;
+  const et0Sum = et0.reduce((s, v) => s + v, 0) * scale || 1;
+  return {
+    annualPrecipMm: round(annual, 1),
+    rainyDays: Math.round(precip.filter((v) => v >= 1).length * scale),
+    tempMeanC: round(mean([...tmax, ...tmin]), 2),
+    diurnalRangeC: round(mean(tmax.map((v, i) => v - (tmin[i] ?? v))), 2),
+    soilMoistureMean: round(mean(sm), 4),
+    soilTempMeanC: round(mean(st), 2),
+    aridityIndex: round(annual / et0Sum, 3),
+  };
+}
+
+/** Final fallback: NASA POWER agroclimatology (no soil-moisture layer). */
+async function fetchClimateNasaPower(lat: number, lon: number): Promise<ClimateMetrics> {
+  const end = new Date(Date.now() - 10 * 864e5);
+  const start = new Date(end.getTime() - 365 * 864e5);
+  const fmt = (d: Date) => d.toISOString().slice(0, 10).replace(/-/g, "");
+  const url =
+    `https://power.larc.nasa.gov/api/temporal/daily/point?parameters=PRECTOTCORR,T2M_MAX,T2M_MIN,TS,GWETTOP` +
+    `&community=AG&longitude=${lon}&latitude=${lat}&start=${fmt(start)}&end=${fmt(end)}&format=JSON`;
+  const r = await jsonFetch<{ properties: { parameter: Record<string, Record<string, number>> } }>(url, undefined, 30000);
+  const p = r.properties?.parameter;
+  if (!p?.["PRECTOTCORR"]) throw new Error("empty NASA POWER payload");
+  const vals = (k: string) => Object.values(p[k] ?? {}).filter((v) => typeof v === "number" && v > -900);
+  const precip = vals("PRECTOTCORR");
+  const tmax = vals("T2M_MAX");
+  const tmin = vals("T2M_MIN");
+  const ts = vals("TS");
+  const gw = vals("GWETTOP");
+  const annual = precip.reduce((s, v) => s + v, 0);
+  const tMean = mean([...tmax, ...tmin]);
+  // Hargreaves-style ET0 estimate when no direct ET0 layer exists.
+  const et0Sum = Math.max(1, 0.0023 * 15 * (tMean + 17.8) * Math.sqrt(Math.max(1, mean(tmax) - mean(tmin))) * 365);
+  return {
+    annualPrecipMm: round(annual, 1),
+    rainyDays: precip.filter((v) => v >= 1).length,
+    tempMeanC: round(tMean, 2),
+    diurnalRangeC: round(mean(tmax.map((v, i) => v - (tmin[i] ?? v))), 2),
+    soilMoistureMean: round(mean(gw) * 0.35, 4),
+    soilTempMeanC: round(mean(ts), 2),
+    aridityIndex: round(annual / et0Sum, 3),
+  };
+}
+
 export async function fetchClimate(lat: number, lon: number): Promise<ClimateMetrics> {
   const end = new Date(Date.now() - 8 * 864e5).toISOString().slice(0, 10);
   const start = new Date(Date.now() - 373 * 864e5).toISOString().slice(0, 10);
@@ -261,18 +397,21 @@ export type SpectralMetrics = {
   sceneCount?: number | undefined;
 };
 
-async function sentinelToken(): Promise<string | null> {
-  const id = process.env["SENTINEL_HUB_CLIENT_ID"];
-  const secret = process.env["SENTINEL_HUB_CLIENT_SECRET"];
-  if (!id || !secret) return null;
-  const body = new URLSearchParams({ grant_type: "client_credentials", client_id: id, client_secret: secret });
-  const r = await jsonFetch<{ access_token: string }>("https://services.sentinel-hub.com/oauth/token", {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body,
-  });
-  return r.access_token;
+type SentinelAuth = { token: string; api: string; host: string };
+
+async function sentinelAuth(): Promise<SentinelAuth | { error: string }> {
+  const { resolveSentinelCreds, requestSentinelToken } = await import("./settings.server");
+  const creds = await resolveSentinelCreds();
+  if (!creds) return { error: "Sentinel Hub credentials are not configured (add them from the admin dashboard)" };
+  const res = await requestSentinelToken(creds);
+  if ("token" in res) return res;
+  return {
+    error: /invalid_client|401/.test(res.error)
+      ? `Sentinel Hub credentials rejected (401 invalid_client) — رجاءً حدّث المفاتيح من لوحة التحكم. ${res.error.slice(0, 120)}`
+      : res.error,
+  };
 }
+
 
 const S2_EVALSCRIPT = `//VERSION=3
 function setup() {
@@ -300,13 +439,15 @@ export async function fetchSpectral(
   lon: number,
   radiusKm: number,
 ): Promise<SpectralMetrics> {
-  let token: string | null = null;
+  let auth: SentinelAuth;
   try {
-    token = await sentinelToken();
+    const res = await sentinelAuth();
+    if ("error" in res) return { available: false, detail: res.error.slice(0, 220) };
+    auth = res;
   } catch (e) {
-    return { available: false, detail: `auth failed: ${(e as Error).message}` };
+    return { available: false, detail: `auth failed: ${(e as Error).message.slice(0, 180)}` };
   }
-  if (!token) return { available: false, detail: "Sentinel Hub credentials not configured" };
+
 
   const dLat = radiusKm / 111;
   const dLon = radiusKm / (111 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
@@ -335,17 +476,20 @@ export async function fetchSpectral(
   };
 
   try {
-    const r = await jsonFetch<{
-      data: { outputs: { default: { bands: Record<string, { stats: { mean: number } }> } } }[];
-    }>(
-      "https://services.sentinel-hub.com/api/v1/statistics",
-      {
-        method: "POST",
-        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-        body: JSON.stringify(body),
-      },
-      45000,
+    const r = await withRetry("Sentinel statistics", () =>
+      jsonFetch<{
+        data: { outputs: { default: { bands: Record<string, { stats: { mean: number } }> } } }[];
+      }>(
+        `${auth.api}/api/v1/statistics`,
+        {
+          method: "POST",
+          headers: { authorization: `Bearer ${auth.token}`, "content-type": "application/json" },
+          body: JSON.stringify(body),
+        },
+        45000,
+      ),
     );
+
     const bands = r.data?.[0]?.outputs?.default?.bands;
     if (!bands) return { available: false, detail: "no cloud-free scenes in the last 12 months" };
     const g = (i: number) => {
@@ -515,14 +659,30 @@ export async function runSurvey(params: {
 }): Promise<AnalysisResult> {
   const { tool, latitude, longitude, radiusKm } = params;
   const sources: AnalysisResult["sources"] = [];
+  const events: NonNullable<AnalysisResult["events"]> = [];
+  const t0 = Date.now();
+  const ev = (
+    step: string,
+    status: "queued" | "running" | "done" | "fallback" | "failed",
+    messageAr: string,
+    messageEn: string,
+  ) => events.push({ step, status, messageAr, messageEn, at: new Date().toISOString(), ms: Date.now() - t0 });
+
+  for (const s of ["dem", "climate", "spectral", "indices", "targets"]) {
+    ev(s, "queued", "في قائمة الانتظار", "Queued");
+  }
+  ev("dem", "running", "جارٍ جلب نموذج الارتفاع الرقمي", "Fetching digital elevation model");
+  ev("climate", "running", "جارٍ التحليل المناخي والهيدرولوجي", "Running climate & hydrology analysis");
+  ev("spectral", "running", "جارٍ معالجة مرئيات Sentinel-2", "Processing Sentinel-2 imagery");
 
   const [demRes, climRes, specRes] = await Promise.allSettled([
     fetchDem(latitude, longitude, radiusKm),
-    fetchClimate(latitude, longitude),
+    fetchClimateResilient(latitude, longitude),
     fetchSpectral(latitude, longitude, radiusKm),
   ]);
 
   if (demRes.status !== "fulfilled") {
+    ev("dem", "failed", "تعذّر جلب نموذج الارتفاع من كل المصادر", "Elevation model unavailable from all providers");
     throw new Error(
       "تعذّر جلب نموذج الارتفاع الرقمي من جميع المصادر البديلة / Elevation model unavailable from all fallback providers: " +
         String((demRes.reason as Error)?.message ?? demRes.reason).slice(0, 300),
@@ -536,27 +696,43 @@ export async function runSurvey(params: {
       `${dem.n}×${dem.n} samples` +
       (dem.fallbacks.length ? ` · fallback used after: ${dem.fallbacks.join(" | ").slice(0, 200)}` : ""),
   });
-
+  ev(
+    "dem",
+    dem.fallbacks.length ? "fallback" : "done",
+    `${dem.source} — شبكة ${dem.n}×${dem.n}` + (dem.fallbacks.length ? ` (بعد تعذّر: ${dem.fallbacks.join(" | ").slice(0, 160)})` : ""),
+    `${dem.source} — ${dem.n}×${dem.n} grid` + (dem.fallbacks.length ? ` (after: ${dem.fallbacks.join(" | ").slice(0, 160)})` : ""),
+  );
 
   const terrain = analyzeTerrain(dem);
 
-  const climate: ClimateMetrics =
-    climRes.status === "fulfilled"
-      ? climRes.value
-      : {
-          annualPrecipMm: 0,
-          rainyDays: 0,
-          tempMeanC: 0,
-          diurnalRangeC: 0,
-          soilMoistureMean: 0,
-          soilTempMeanC: 0,
-          aridityIndex: 0,
-        };
+  const climOk = climRes.status === "fulfilled";
+  const climate: ClimateMetrics = climOk
+    ? climRes.value.metrics
+    : {
+        annualPrecipMm: 0,
+        rainyDays: 0,
+        tempMeanC: 0,
+        diurnalRangeC: 0,
+        soilMoistureMean: 0,
+        soilTempMeanC: 0,
+        aridityIndex: 0,
+      };
+  const climFallbacks = climOk ? climRes.value.fallbacks : [];
   sources.push({
-    name: "ERA5-Land reanalysis (rainfall, soil moisture, soil temperature)",
-    status: climRes.status === "fulfilled" ? "ok" : "unavailable",
-    detail: climRes.status === "fulfilled" ? "12-month window" : String((climRes as PromiseRejectedResult).reason).slice(0, 120),
+    name: climOk ? climRes.value.source : "ERA5-Land reanalysis (rainfall, soil moisture, soil temperature)",
+    status: climOk ? "ok" : "unavailable",
+    detail: climOk
+      ? climFallbacks.length
+        ? `fallback used after: ${climFallbacks.join(" | ").slice(0, 180)}`
+        : "12-month window"
+      : String((climRes as PromiseRejectedResult).reason).slice(0, 160),
   });
+  ev(
+    "climate",
+    climOk ? (climFallbacks.length ? "fallback" : "done") : "failed",
+    climOk ? `المصدر: ${climRes.value.source}` : `تعذّر التحليل المناخي: ${String((climRes as PromiseRejectedResult).reason).slice(0, 150)}`,
+    climOk ? `Source: ${climRes.value.source}` : `Climate analysis failed: ${String((climRes as PromiseRejectedResult).reason).slice(0, 150)}`,
+  );
 
   const spec: SpectralMetrics = specRes.status === "fulfilled" ? specRes.value : { available: false, detail: "request failed" };
   sources.push({
@@ -564,6 +740,13 @@ export async function runSurvey(params: {
     status: spec.available ? "ok" : "unavailable",
     detail: spec.available ? "band ratios & indices over 12 months" : spec.detail,
   });
+  ev(
+    "spectral",
+    spec.available ? "done" : "failed",
+    spec.available ? "تم استخراج النسب الطيفية من Sentinel-2" : `تعذّرت المعالجة الطيفية: ${spec.detail ?? ""}`.slice(0, 220),
+    spec.available ? "Sentinel-2 band ratios extracted" : `Spectral processing unavailable: ${spec.detail ?? ""}`.slice(0, 220),
+  );
+
 
   const { potential, indicators } = score(tool, terrain, climate, spec);
   const targets: TargetZone[] = buildTargets(dem, terrain, tool);
@@ -572,6 +755,8 @@ export async function runSurvey(params: {
     t.depthMinM = dMin;
     t.depthMaxM = dMax;
   }
+  ev("indices", "done", `تم استخراج ${indicators.length} مؤشراً وتقاطع الطبقات`, `${indicators.length} indicators extracted and layers intersected`);
+  ev("targets", "done", `تم ترتيب ${targets.length} نطاقات مرشحة (${dMin}–${dMax} م)`, `${targets.length} candidate targets ranked (${dMin}–${dMax} m)`);
 
   const confidence = Math.round(
     100 *
@@ -653,6 +838,7 @@ export async function runSurvey(params: {
     recommendationsEn: recEn,
     sources,
     raw: { terrain, climate, spectral: spec, dem: { n: dem.n, spacingM: dem.spacingM } },
+    events,
     generatedAt: new Date().toISOString(),
   };
 }

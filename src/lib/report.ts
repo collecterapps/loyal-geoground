@@ -1,18 +1,33 @@
 import {
   AlignmentType,
+  BorderStyle,
   Document,
+  Footer,
   HeadingLevel,
   ImageRun,
   Packer,
   Paragraph,
+  ShadingType,
   Table,
   TableCell,
   TableRow,
   TextRun,
+  VerticalAlign,
   WidthType,
 } from "docx";
 import type { AnalysisResult } from "@/lib/geo/types";
 import { mapImageFn } from "@/lib/geo.functions";
+import logoUrl from "@/assets/logo.png";
+
+export const APP_URL = "https://loyal-geoground.lovable.app";
+export const APP_NAME = "Loyal GeoGround";
+
+/* Sky Blue / Snow White palette used across both export formats */
+const SKY = "0EA5E9";
+const SKY_DEEP = "0369A1";
+const SKY_SOFT = "E0F2FE";
+const SNOW = "F8FBFF";
+const INK = "0F2942";
 
 const toolAr: Record<string, string> = {
   groundwater: "استكشاف المياه الجوفية",
@@ -28,63 +43,88 @@ function b64ToBytes(b64: string) {
   return out;
 }
 
+async function fetchLogoBytes(): Promise<Uint8Array | null> {
+  try {
+    const res = await fetch(logoUrl);
+    if (!res.ok) return null;
+    return new Uint8Array(await res.arrayBuffer());
+  } catch {
+    return null;
+  }
+}
+
+/* ----------------------------- DOCX ------------------------------ */
+
 function h(text: string) {
   return new Paragraph({
     heading: HeadingLevel.HEADING_2,
     bidirectional: true,
-    alignment: AlignmentType.START,
-    children: [new TextRun({ text, bold: true, rightToLeft: true })],
+    alignment: AlignmentType.CENTER,
+    spacing: { before: 240, after: 120 },
+    shading: { type: ShadingType.CLEAR, fill: SKY_SOFT, color: "auto" },
+    children: [new TextRun({ text, bold: true, rightToLeft: true, color: SKY_DEEP, size: 26 })],
   });
 }
 
-function p(text: string, bold = false) {
+function p(text: string, bold = false, align: (typeof AlignmentType)[keyof typeof AlignmentType] = AlignmentType.CENTER) {
   return new Paragraph({
     bidirectional: true,
-    alignment: AlignmentType.START,
-    children: [new TextRun({ text, bold, rightToLeft: true })],
+    alignment: align,
+    spacing: { after: 80 },
+    children: [new TextRun({ text, bold, rightToLeft: true, color: INK })],
   });
 }
 
-function cell(text: string, bold = false) {
+function cell(text: string, bold = false, header = false) {
   return new TableCell({
-    children: [p(text, bold)],
+    verticalAlign: VerticalAlign.CENTER,
+    shading: { type: ShadingType.CLEAR, fill: header ? SKY : SNOW, color: "auto" },
+    margins: { top: 60, bottom: 60, left: 80, right: 80 },
+    borders: {
+      top: { style: BorderStyle.SINGLE, size: 4, color: SKY },
+      bottom: { style: BorderStyle.SINGLE, size: 4, color: SKY },
+      left: { style: BorderStyle.SINGLE, size: 4, color: SKY },
+      right: { style: BorderStyle.SINGLE, size: 4, color: SKY },
+    },
+    children: [
+      new Paragraph({
+        bidirectional: true,
+        alignment: AlignmentType.CENTER,
+        children: [new TextRun({ text, bold: bold || header, rightToLeft: true, color: header ? "FFFFFF" : INK })],
+      }),
+    ],
     width: { size: 25, type: WidthType.PERCENTAGE },
   });
 }
 
-export async function buildExplorationDocx(opts: {
-  result: AnalysisResult;
-  code: string;
-  title: string;
-}): Promise<Blob> {
+export async function buildExplorationDocx(opts: { result: AnalysisResult; code: string; title: string }): Promise<Blob> {
   const { result, code, title } = opts;
 
-  let mapImage: Paragraph | null = null;
-  try {
-    const img = await mapImageFn({
-      data: {
-        latitude: result.latitude,
-        longitude: result.longitude,
-        radiusKm: result.radiusKm,
-        width: 900,
-        height: 620,
-      },
-    });
-    if (img.base64) {
-      mapImage = new Paragraph({
+  const [mapImg, logoBytes] = await Promise.all([
+    mapImageFn({
+      data: { latitude: result.latitude, longitude: result.longitude, radiusKm: result.radiusKm, width: 900, height: 620 },
+    }).catch(() => ({ base64: null as string | null })),
+    fetchLogoBytes(),
+  ]);
+
+  const mapImage = mapImg.base64
+    ? new Paragraph({
         alignment: AlignmentType.CENTER,
-        children: [
-          new ImageRun({ type: "png", data: b64ToBytes(img.base64), transformation: { width: 540, height: 372 } }),
-        ],
-      });
-    }
-  } catch {
-    /* report is still generated without the map image */
-  }
+        children: [new ImageRun({ type: "png", data: b64ToBytes(mapImg.base64), transformation: { width: 540, height: 372 } })],
+      })
+    : null;
+
+  const logoPara = logoBytes
+    ? new Paragraph({
+        alignment: AlignmentType.CENTER,
+        children: [new ImageRun({ type: "png", data: logoBytes, transformation: { width: 92, height: 92 } })],
+      })
+    : null;
 
   const indicatorRows = [
     new TableRow({
-      children: [cell("المؤشر", true), cell("القيمة", true), cell("الوزن", true), cell("الدرجة %", true)],
+      tableHeader: true,
+      children: [cell("المؤشر", true, true), cell("القيمة", true, true), cell("الوزن", true, true), cell("الدرجة %", true, true)],
     }),
     ...result.indicators.map(
       (i) =>
@@ -100,7 +140,10 @@ export async function buildExplorationDocx(opts: {
   ];
 
   const targetRows = [
-    new TableRow({ children: [cell("الترتيب", true), cell("خط العرض", true), cell("خط الطول", true), cell("الدرجة / العمق", true)] }),
+    new TableRow({
+      tableHeader: true,
+      children: [cell("الترتيب", true, true), cell("خط العرض", true, true), cell("خط الطول", true, true), cell("الدرجة / العمق", true, true)],
+    }),
     ...result.targets.map(
       (t) =>
         new TableRow({
@@ -114,62 +157,235 @@ export async function buildExplorationDocx(opts: {
     ),
   ];
 
+  const eventRows = (result.events ?? []).length
+    ? [
+        new TableRow({
+          tableHeader: true,
+          children: [cell("الخطوة", true, true), cell("الحالة", true, true), cell("الرسالة", true, true), cell("الزمن (ث)", true, true)],
+        }),
+        ...(result.events ?? []).map(
+          (e) =>
+            new TableRow({
+              children: [cell(e.step), cell(e.status), cell(e.messageAr.slice(0, 140)), cell((e.ms / 1000).toFixed(1))],
+            }),
+        ),
+      ]
+    : [];
+
   const doc = new Document({
     sections: [
       {
         properties: {},
+        footers: {
+          default: new Footer({
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                children: [new TextRun({ text: `${APP_NAME} — ${APP_URL}`, color: SKY_DEEP, size: 18 })],
+              }),
+            ],
+          }),
+        },
         children: [
+          ...(logoPara ? [logoPara] : []),
           new Paragraph({
             heading: HeadingLevel.TITLE,
             alignment: AlignmentType.CENTER,
-            children: [new TextRun({ text: "Loyal GeoGround", bold: true })],
+            children: [new TextRun({ text: APP_NAME, bold: true, color: SKY_DEEP, size: 44 })],
           }),
           new Paragraph({
             alignment: AlignmentType.CENTER,
-            children: [new TextRun({ text: "تقرير عملية استكشاف عبر الأقمار الصناعية", rightToLeft: true })],
+            spacing: { after: 200 },
+            children: [new TextRun({ text: "تقرير عملية استكشاف عبر الأقمار الصناعية", rightToLeft: true, color: INK })],
           }),
-          p(""),
           h("بيانات عملية الاستكشاف"),
-          p(`رقم العملية: ${code}`),
-          p(`الموقع: ${title}`),
-          p(`الأداة: ${toolAr[result.tool] ?? result.tool}`),
-          p(`الإحداثيات: ${result.latitude}, ${result.longitude} — نطاق ${result.radiusKm} كم`),
-          p(`تاريخ التحليل: ${new Date(result.generatedAt).toLocaleString("ar")}`),
-          p(`درجة الإمكانية: ${result.potential}/100 — مستوى الثقة: ${result.confidence}%`),
-          p(""),
+          new Table({
+            width: { size: 100, type: WidthType.PERCENTAGE },
+            alignment: AlignmentType.CENTER,
+            rows: [
+              new TableRow({ children: [cell("رقم العملية", true, true), cell(code), cell("الأداة", true, true), cell(toolAr[result.tool] ?? result.tool)] }),
+              new TableRow({ children: [cell("الموقع", true, true), cell(title), cell("النطاق", true, true), cell(`${result.radiusKm} كم`)] }),
+              new TableRow({
+                children: [
+                  cell("الإحداثيات", true, true),
+                  cell(`${result.latitude}, ${result.longitude}`),
+                  cell("تاريخ التحليل", true, true),
+                  cell(new Date(result.generatedAt).toLocaleString("ar")),
+                ],
+              }),
+              new TableRow({
+                children: [cell("درجة الإمكانية", true, true), cell(`${result.potential}/100`), cell("مستوى الثقة", true, true), cell(`${result.confidence}%`)],
+              }),
+            ],
+          }),
           h("الخريطة الرئيسية للموقع"),
           mapImage ?? p("تعذّر إدراج صورة الخريطة في هذه النسخة."),
-          p(""),
           h("ملخص النتائج"),
           p(result.summaryAr),
-          p(""),
           p(result.summaryEn),
-          p(""),
           h("المؤشرات المستخرجة"),
-          new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: indicatorRows }),
-          p(""),
+          new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, alignment: AlignmentType.CENTER, rows: indicatorRows }),
           h("تقاطع الطبقات"),
-          ...result.overlay.map((o) => p(`• ${o.nameAr}: ${o.value}`)),
-          p(""),
+          ...result.overlay.map((o) => p(`${o.nameAr}: ${o.value}`)),
           h("النطاقات المرشحة"),
-          new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: targetRows }),
-          p(""),
+          new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, alignment: AlignmentType.CENTER, rows: targetRows }),
           h("التوصيات الفنية"),
           ...result.recommendationsAr.map((r) => p(`• ${r}`)),
-          p(""),
           h("مصادر البيانات"),
           ...result.sources.map((s) => p(`• ${s.name} — ${s.status === "ok" ? "متاح" : "غير متاح"}${s.detail ? ` (${s.detail})` : ""}`)),
-          p(""),
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [new TextRun({ text: "© 2026 المهندس. كنعان الصالحي — Loyal GeoGround", rightToLeft: true })],
-          }),
+          ...(eventRows.length
+            ? [h("سجل أحداث المعالجة"), new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, alignment: AlignmentType.CENTER, rows: eventRows })]
+            : []),
+          h("عن المنصة"),
+          p(`${APP_NAME} — ${APP_URL}`, true),
+          p("© 2026 المهندس. كنعان الصالحي"),
         ],
       },
     ],
   });
 
   return Packer.toBlob(doc);
+}
+
+/* ----------------------------- XLSX ------------------------------ */
+
+export async function buildExplorationXlsx(opts: { result: AnalysisResult; code: string; title: string }): Promise<Blob> {
+  const { result, code, title } = opts;
+  const ExcelJS = (await import("exceljs")).default;
+  const wb = new ExcelJS.Workbook();
+  wb.creator = APP_NAME;
+  wb.created = new Date();
+
+  const ws = wb.addWorksheet("تقرير الاستكشاف", {
+    views: [{ rightToLeft: true, showGridLines: false }],
+    properties: { defaultRowHeight: 20 },
+  });
+  ws.columns = [{ width: 26 }, { width: 26 }, { width: 24 }, { width: 24 }];
+
+  const logo = await fetchLogoBytes();
+  if (logo) {
+    const imgId = wb.addImage({ buffer: logo.buffer as ArrayBuffer, extension: "png" });
+    ws.addImage(imgId, { tl: { col: 0.2, row: 0.2 }, ext: { width: 74, height: 74 } });
+  }
+
+  const fill = (row: number, from: number, to: number, color: string) => {
+    for (let c = from; c <= to; c++) {
+      ws.getCell(row, c).fill = { type: "pattern", pattern: "solid", fgColor: { argb: `FF${color}` } };
+    }
+  };
+  const center = (row: number) => {
+    ws.getRow(row).eachCell((c) => {
+      c.alignment = { horizontal: "center", vertical: "middle", wrapText: true, readingOrder: "rtl" };
+    });
+  };
+  const bordered = (row: number, cols = 4) => {
+    for (let c = 1; c <= cols; c++) {
+      ws.getCell(row, c).border = {
+        top: { style: "thin", color: { argb: `FF${SKY}` } },
+        bottom: { style: "thin", color: { argb: `FF${SKY}` } },
+        left: { style: "thin", color: { argb: `FF${SKY}` } },
+        right: { style: "thin", color: { argb: `FF${SKY}` } },
+      };
+    }
+  };
+
+  const titleRow = ws.addRow([APP_NAME]);
+  ws.mergeCells(titleRow.number, 1, titleRow.number, 4);
+  ws.getRow(titleRow.number).height = 58;
+  ws.getCell(titleRow.number, 1).font = { bold: true, size: 22, color: { argb: `FF${SKY_DEEP}` } };
+  fill(titleRow.number, 1, 4, SKY_SOFT);
+  center(titleRow.number);
+
+  const subRow = ws.addRow(["تقرير المسح والتحليل عبر الأقمار الصناعية"]);
+  ws.mergeCells(subRow.number, 1, subRow.number, 4);
+  ws.getCell(subRow.number, 1).font = { bold: true, size: 12, color: { argb: `FF${INK}` } };
+  fill(subRow.number, 1, 4, SNOW);
+  center(subRow.number);
+
+  const linkRow = ws.addRow([APP_URL]);
+  ws.mergeCells(linkRow.number, 1, linkRow.number, 4);
+  ws.getCell(linkRow.number, 1).value = { text: APP_URL, hyperlink: APP_URL };
+  ws.getCell(linkRow.number, 1).font = { color: { argb: `FF${SKY_DEEP}` }, underline: true, size: 11 };
+  center(linkRow.number);
+  ws.addRow([]);
+
+  const section = (label: string) => {
+    const r = ws.addRow([label]);
+    ws.mergeCells(r.number, 1, r.number, 4);
+    ws.getCell(r.number, 1).font = { bold: true, size: 13, color: { argb: "FFFFFFFF" } };
+    fill(r.number, 1, 4, SKY);
+    center(r.number);
+    ws.getRow(r.number).height = 26;
+  };
+  const dataRow = (values: (string | number)[], header = false) => {
+    const r = ws.addRow(values);
+    fill(r.number, 1, 4, header ? SKY_SOFT : SNOW);
+    if (header) ws.getRow(r.number).font = { bold: true, color: { argb: `FF${SKY_DEEP}` } };
+    center(r.number);
+    bordered(r.number);
+    return r;
+  };
+
+  section("بيانات عملية الاستكشاف");
+  dataRow(["رقم العملية", code, "الأداة", toolAr[result.tool] ?? result.tool]);
+  dataRow(["الموقع", title, "النطاق (كم)", result.radiusKm]);
+  dataRow(["خط العرض", result.latitude, "خط الطول", result.longitude]);
+  dataRow(["درجة الإمكانية", `${result.potential}/100`, "مستوى الثقة", `${result.confidence}%`]);
+  dataRow(["تاريخ التحليل", new Date(result.generatedAt).toLocaleString("ar"), "الرابط", APP_URL]);
+  ws.addRow([]);
+
+  section("ملخص النتائج");
+  const sumRow = ws.addRow([result.summaryAr]);
+  ws.mergeCells(sumRow.number, 1, sumRow.number, 4);
+  ws.getRow(sumRow.number).height = 90;
+  fill(sumRow.number, 1, 4, SNOW);
+  center(sumRow.number);
+  bordered(sumRow.number);
+  ws.addRow([]);
+
+  section("المؤشرات المستخرجة");
+  dataRow(["المؤشر", "القيمة", "الوزن", "الدرجة %"], true);
+  for (const i of result.indicators) {
+    dataRow([i.labelAr, `${i.value}${i.unit ? " " + i.unit : ""}`, `${Math.round(i.weight * 100)}%`, `${Math.round(i.score * 100)}%`]);
+  }
+  ws.addRow([]);
+
+  section("تقاطع الطبقات");
+  dataRow(["الطبقة", "القيمة", "الطبقة (EN)", "—"], true);
+  for (const o of result.overlay) dataRow([o.nameAr, o.value, o.nameEn, "—"]);
+  ws.addRow([]);
+
+  section("النطاقات المرشحة");
+  dataRow(["الترتيب", "خط العرض", "خط الطول", "الدرجة / العمق"], true);
+  for (const t of result.targets) {
+    dataRow([`#${t.rank}`, t.latitude, t.longitude, `${t.score}% · ${t.depthMinM ?? "-"}–${t.depthMaxM ?? "-"} م`]);
+  }
+  ws.addRow([]);
+
+  section("التوصيات الفنية");
+  for (const r of result.recommendationsAr) {
+    const row = ws.addRow([r]);
+    ws.mergeCells(row.number, 1, row.number, 4);
+    fill(row.number, 1, 4, SNOW);
+    center(row.number);
+    bordered(row.number);
+  }
+  ws.addRow([]);
+
+  section("مصادر البيانات وسجل الأحداث");
+  dataRow(["المصدر", "الحالة", "التفاصيل", "—"], true);
+  for (const s of result.sources) dataRow([s.name, s.status === "ok" ? "متاح" : "غير متاح", (s.detail ?? "—").slice(0, 180), "—"]);
+  for (const e of result.events ?? []) dataRow([e.step, e.status, e.messageAr.slice(0, 180), `${(e.ms / 1000).toFixed(1)} ث`]);
+
+  ws.addRow([]);
+  const foot = ws.addRow([`© 2026 المهندس. كنعان الصالحي — ${APP_NAME}`]);
+  ws.mergeCells(foot.number, 1, foot.number, 4);
+  fill(foot.number, 1, 4, SKY_SOFT);
+  ws.getCell(foot.number, 1).font = { bold: true, color: { argb: `FF${SKY_DEEP}` } };
+  center(foot.number);
+
+  const buf = await wb.xlsx.writeBuffer();
+  return new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
 }
 
 export function downloadBlob(blob: Blob, filename: string) {

@@ -14,6 +14,33 @@ export type Database = {
   }
   public: {
     Tables: {
+      app_settings: {
+        Row: {
+          id: boolean
+          sentinel_checked_at: string | null
+          sentinel_client_id: string | null
+          sentinel_client_secret: string | null
+          sentinel_status: string | null
+          updated_at: string
+        }
+        Insert: {
+          id?: boolean
+          sentinel_checked_at?: string | null
+          sentinel_client_id?: string | null
+          sentinel_client_secret?: string | null
+          sentinel_status?: string | null
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          sentinel_checked_at?: string | null
+          sentinel_client_id?: string | null
+          sentinel_client_secret?: string | null
+          sentinel_status?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       exploration_results: {
         Row: {
           confidence: number | null

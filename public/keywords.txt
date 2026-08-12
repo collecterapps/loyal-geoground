@@ -1,0 +1,5 @@
+Loyal GeoGround, استكشاف المياه الجوفية, استكشاف المعادن, موارد الطاقة, المدن المدفونة, المسح عبر الأقمار الصناعية,
+الاستشعار عن بعد, Sentinel-2, Landsat, نموذج الارتفاع الرقمي, DEM, SAR, GPR, رادار اختراق الأرض, أكاسيد الحديد,
+النسب الطيفية, مؤشر الرطوبة الطبوغرافي, TWI, NDWI, NDVI, الصدوع والكسور, حفر الآبار, اليمن, تعز, لحج,
+groundwater exploration, mineral exploration, oil and gas exploration, buried cities detection, remote sensing,
+satellite survey, geospatial analysis, hydrogeology, iron oxide ratio, band ratios, thermal anomaly

@@ -397,18 +397,21 @@ export type SpectralMetrics = {
   sceneCount?: number | undefined;
 };
 
-async function sentinelToken(): Promise<string | null> {
-  const id = process.env["SENTINEL_HUB_CLIENT_ID"];
-  const secret = process.env["SENTINEL_HUB_CLIENT_SECRET"];
-  if (!id || !secret) return null;
-  const body = new URLSearchParams({ grant_type: "client_credentials", client_id: id, client_secret: secret });
-  const r = await jsonFetch<{ access_token: string }>("https://services.sentinel-hub.com/oauth/token", {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body,
-  });
-  return r.access_token;
+type SentinelAuth = { token: string; api: string; host: string };
+
+async function sentinelAuth(): Promise<SentinelAuth | { error: string }> {
+  const { resolveSentinelCreds, requestSentinelToken } = await import("./settings.server");
+  const creds = await resolveSentinelCreds();
+  if (!creds) return { error: "Sentinel Hub credentials are not configured (add them from the admin dashboard)" };
+  const res = await requestSentinelToken(creds);
+  if ("token" in res) return res;
+  return {
+    error: /invalid_client|401/.test(res.error)
+      ? `Sentinel Hub credentials rejected (401 invalid_client) — رجاءً حدّث المفاتيح من لوحة التحكم. ${res.error.slice(0, 120)}`
+      : res.error,
+  };
 }
+
 
 const S2_EVALSCRIPT = `//VERSION=3
 function setup() {

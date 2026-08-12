@@ -244,6 +244,101 @@ export type ClimateMetrics = {
   aridityIndex: number;
 };
 
+export type ClimateOutcome = { metrics: ClimateMetrics; source: string; fallbacks: string[] };
+
+/**
+ * Climate / hydrology with retry, caching and a live-forecast fallback so a
+ * temporary archive outage never blocks the survey.
+ */
+export async function fetchClimateResilient(lat: number, lon: number): Promise<ClimateOutcome> {
+  return cached(`clim:${lat.toFixed(3)},${lon.toFixed(3)}`, 6 * 3600_000, async () => {
+    const fallbacks: string[] = [];
+    try {
+      const metrics = await withRetry("ERA5 archive", () => fetchClimate(lat, lon), 3, 800);
+      return { metrics, source: "ERA5-Land reanalysis (Open-Meteo archive)", fallbacks };
+    } catch (e) {
+      fallbacks.push(`ERA5 archive: ${(e as Error).message.slice(0, 110)}`);
+    }
+    try {
+      const metrics = await withRetry("Open-Meteo forecast (92d)", () => fetchClimateForecast(lat, lon), 2, 800);
+      return { metrics, source: "Open-Meteo forecast reanalysis (92-day window)", fallbacks };
+    } catch (e) {
+      fallbacks.push(`forecast API: ${(e as Error).message.slice(0, 110)}`);
+    }
+    const metrics = await withRetry("NASA POWER", () => fetchClimateNasaPower(lat, lon), 2, 800);
+    return { metrics, source: "NASA POWER daily climatology", fallbacks };
+  });
+}
+
+/** 92-day rolling window from the forecast API, scaled to a yearly estimate. */
+async function fetchClimateForecast(lat: number, lon: number): Promise<ClimateMetrics> {
+  const url =
+    `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&past_days=92&forecast_days=1` +
+    `&daily=precipitation_sum,temperature_2m_max,temperature_2m_min,et0_fao_evapotranspiration` +
+    `&hourly=soil_moisture_0_to_7cm,soil_temperature_0_to_7cm&timezone=UTC`;
+  const r = await jsonFetch<{
+    daily: {
+      precipitation_sum: (number | null)[];
+      temperature_2m_max: (number | null)[];
+      temperature_2m_min: (number | null)[];
+      et0_fao_evapotranspiration: (number | null)[];
+    };
+    hourly: { soil_moisture_0_to_7cm: (number | null)[]; soil_temperature_0_to_7cm: (number | null)[] };
+  }>(url, undefined, 25000);
+  const nn = (a: (number | null)[] | undefined) => (a ?? []).filter((v): v is number => typeof v === "number");
+  const precip = nn(r.daily?.precipitation_sum);
+  const tmax = nn(r.daily?.temperature_2m_max);
+  const tmin = nn(r.daily?.temperature_2m_min);
+  const et0 = nn(r.daily?.et0_fao_evapotranspiration);
+  const sm = nn(r.hourly?.soil_moisture_0_to_7cm);
+  const st = nn(r.hourly?.soil_temperature_0_to_7cm);
+  if (!precip.length) throw new Error("empty forecast payload");
+  const scale = 365 / precip.length;
+  const annual = precip.reduce((s, v) => s + v, 0) * scale;
+  const et0Sum = et0.reduce((s, v) => s + v, 0) * scale || 1;
+  return {
+    annualPrecipMm: round(annual, 1),
+    rainyDays: Math.round(precip.filter((v) => v >= 1).length * scale),
+    tempMeanC: round(mean([...tmax, ...tmin]), 2),
+    diurnalRangeC: round(mean(tmax.map((v, i) => v - (tmin[i] ?? v))), 2),
+    soilMoistureMean: round(mean(sm), 4),
+    soilTempMeanC: round(mean(st), 2),
+    aridityIndex: round(annual / et0Sum, 3),
+  };
+}
+
+/** Final fallback: NASA POWER agroclimatology (no soil-moisture layer). */
+async function fetchClimateNasaPower(lat: number, lon: number): Promise<ClimateMetrics> {
+  const end = new Date(Date.now() - 10 * 864e5);
+  const start = new Date(end.getTime() - 365 * 864e5);
+  const fmt = (d: Date) => d.toISOString().slice(0, 10).replace(/-/g, "");
+  const url =
+    `https://power.larc.nasa.gov/api/temporal/daily/point?parameters=PRECTOTCORR,T2M_MAX,T2M_MIN,TS,GWETTOP` +
+    `&community=AG&longitude=${lon}&latitude=${lat}&start=${fmt(start)}&end=${fmt(end)}&format=JSON`;
+  const r = await jsonFetch<{ properties: { parameter: Record<string, Record<string, number>> } }>(url, undefined, 30000);
+  const p = r.properties?.parameter;
+  if (!p?.["PRECTOTCORR"]) throw new Error("empty NASA POWER payload");
+  const vals = (k: string) => Object.values(p[k] ?? {}).filter((v) => typeof v === "number" && v > -900);
+  const precip = vals("PRECTOTCORR");
+  const tmax = vals("T2M_MAX");
+  const tmin = vals("T2M_MIN");
+  const ts = vals("TS");
+  const gw = vals("GWETTOP");
+  const annual = precip.reduce((s, v) => s + v, 0);
+  const tMean = mean([...tmax, ...tmin]);
+  // Hargreaves-style ET0 estimate when no direct ET0 layer exists.
+  const et0Sum = Math.max(1, 0.0023 * 15 * (tMean + 17.8) * Math.sqrt(Math.max(1, mean(tmax) - mean(tmin))) * 365);
+  return {
+    annualPrecipMm: round(annual, 1),
+    rainyDays: precip.filter((v) => v >= 1).length,
+    tempMeanC: round(tMean, 2),
+    diurnalRangeC: round(mean(tmax.map((v, i) => v - (tmin[i] ?? v))), 2),
+    soilMoistureMean: round(mean(gw) * 0.35, 4),
+    soilTempMeanC: round(mean(ts), 2),
+    aridityIndex: round(annual / et0Sum, 3),
+  };
+}
+
 export async function fetchClimate(lat: number, lon: number): Promise<ClimateMetrics> {
   const end = new Date(Date.now() - 8 * 864e5).toISOString().slice(0, 10);
   const start = new Date(Date.now() - 373 * 864e5).toISOString().slice(0, 10);

@@ -51,12 +51,15 @@ function ExplorationPage() {
       .then(({ data }) => setResult((data?.data ?? null) as AnalysisResult | null));
   }, [id]);
 
-  const exportDocx = async () => {
+  const exportFile = async (kind: "docx" | "xlsx") => {
     if (!result) return;
     setExporting(true);
     try {
-      const blob = await buildExplorationDocx({ result, code, title });
-      downloadBlob(blob, `${code || "loyal-geoground"}.docx`);
+      const blob =
+        kind === "docx"
+          ? await buildExplorationDocx({ result, code, title })
+          : await buildExplorationXlsx({ result, code, title });
+      downloadBlob(blob, `${code || "loyal-geoground"}.${kind}`);
       toast.success(t("downloadReport"));
     } catch (e) {
       toast.error((e as Error).message.slice(0, 160));
@@ -70,10 +73,16 @@ function ExplorationPage() {
       {result ? (
         <div className="space-y-4">
           <ResultView result={result} code={code} />
-          <Button className="w-full" size="lg" variant="secondary" onClick={exportDocx} disabled={exporting}>
-            {exporting ? <Loader2 className="size-4 animate-spin" /> : <FileDown className="size-4" />}
-            {t("downloadReport")}
-          </Button>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Button size="lg" variant="secondary" onClick={() => exportFile("docx")} disabled={exporting}>
+              {exporting ? <Loader2 className="size-4 animate-spin" /> : <FileDown className="size-4" />}
+              DOCX
+            </Button>
+            <Button size="lg" variant="secondary" onClick={() => exportFile("xlsx")} disabled={exporting}>
+              {exporting ? <Loader2 className="size-4 animate-spin" /> : <FileSpreadsheet className="size-4" />}
+              XLSX
+            </Button>
+          </div>
         </div>
       ) : (
         <p className="py-20 text-center">...</p>

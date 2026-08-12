@@ -439,13 +439,15 @@ export async function fetchSpectral(
   lon: number,
   radiusKm: number,
 ): Promise<SpectralMetrics> {
-  let token: string | null = null;
+  let auth: SentinelAuth;
   try {
-    token = await sentinelToken();
+    const res = await sentinelAuth();
+    if ("error" in res) return { available: false, detail: res.error.slice(0, 220) };
+    auth = res;
   } catch (e) {
-    return { available: false, detail: `auth failed: ${(e as Error).message}` };
+    return { available: false, detail: `auth failed: ${(e as Error).message.slice(0, 180)}` };
   }
-  if (!token) return { available: false, detail: "Sentinel Hub credentials not configured" };
+
 
   const dLat = radiusKm / 111;
   const dLon = radiusKm / (111 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));

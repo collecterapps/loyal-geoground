@@ -14,6 +14,42 @@ const std = (a: number[]) => {
 };
 const round = (v: number, d = 3) => Number(v.toFixed(d));
 
+/* ---------------- caching + retry/backoff infrastructure ------------- */
+
+type CacheEntry = { value: unknown; at: number };
+const memCache = new Map<string, CacheEntry>();
+
+export async function cached<T>(key: string, ttlMs: number, run: () => Promise<T>): Promise<T> {
+  const hit = memCache.get(key);
+  if (hit && Date.now() - hit.at < ttlMs) return hit.value as T;
+  const value = await run();
+  memCache.set(key, { value, at: Date.now() });
+  if (memCache.size > 200) {
+    const oldest = [...memCache.entries()].sort((a, b) => a[1].at - b[1].at)[0];
+    if (oldest) memCache.delete(oldest[0]);
+  }
+  return value;
+}
+
+const RETRYABLE = /(429|rate limit|request limit|limit exceeded|too many requests|timeout|abort|503|502|504)/i;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Exponential backoff with jitter, only for throttling / transient errors. */
+export async function withRetry<T>(label: string, run: () => Promise<T>, attempts = 3, baseMs = 900): Promise<T> {
+  let last: unknown;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return await run();
+    } catch (e) {
+      last = e;
+      const msg = (e as Error).message ?? String(e);
+      if (i === attempts - 1 || !RETRYABLE.test(msg)) break;
+      await sleep(Math.round(baseMs * 2 ** i * (0.75 + Math.random() * 0.5)));
+    }
+  }
+  throw new Error(`${label}: ${(last as Error)?.message ?? String(last)}`);
+}
+
 async function jsonFetch<T>(url: string, init?: RequestInit, timeoutMs = 20000): Promise<T> {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -25,6 +61,7 @@ async function jsonFetch<T>(url: string, init?: RequestInit, timeoutMs = 20000):
     clearTimeout(t);
   }
 }
+
 
 /* ------------------------------------------------------------------ */
 /* 1. Digital elevation model (Open-Meteo elevation / Copernicus DEM)  */

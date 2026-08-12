@@ -836,6 +836,7 @@ export async function runSurvey(params: {
     recommendationsEn: recEn,
     sources,
     raw: { terrain, climate, spectral: spec, dem: { n: dem.n, spacingM: dem.spacingM } },
+    events,
     generatedAt: new Date().toISOString(),
   };
 }

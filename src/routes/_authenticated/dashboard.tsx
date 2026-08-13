@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { adminDirectoryFn } from "@/lib/admin.functions";
 import { useT } from "@/lib/i18n";
 import { toast } from "sonner";
 

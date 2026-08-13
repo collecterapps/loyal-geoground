@@ -36,8 +36,15 @@ function DashboardPage() {
 
   useEffect(() => {
     if (!isAdmin) return;
-    supabase.from("profiles").select("id,email,full_name").then(({ data }) => setUsers(data ?? []));
-    supabase.from("user_roles").select("user_id,role").then(({ data }) => setRoles(data ?? []));
+    adminDirectoryFn()
+      .then((d) => {
+        setUsers(d.users);
+        setRoles(d.roles);
+      })
+      .catch(() => {
+        setUsers([]);
+        setRoles([]);
+      });
     supabase
       .from("seo_settings")
       .select("site_title,site_description,keywords,robots")

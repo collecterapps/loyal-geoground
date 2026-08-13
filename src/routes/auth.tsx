@@ -178,18 +178,18 @@ function AuthPage() {
         </div>
 
         <Card>
-          <CardContent className="p-5 text-start">
+          <CardContent className="p-5 text-left" dir="ltr">
             {resetMode ? (
-              <form onSubmit={sendReset} className="space-y-4 text-start">
-                <h2 className="text-lg font-bold">{t("resetPassword")}</h2>
+              <form onSubmit={sendReset} className="space-y-4 text-left">
+                <h2 className="text-lg font-bold text-left">{t("resetPassword")}</h2>
                 <div className="space-y-2">
-                  <Label htmlFor="r-email" className="block text-start">{t("email")}</Label>
+                  <Label htmlFor="r-email" className="block text-left">{t("email")}</Label>
                   <Input
                     id="r-email"
                     type="email"
                     required
                     dir="ltr"
-                    className="text-start"
+                    className="text-left"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                   />
@@ -209,27 +209,27 @@ function AuthPage() {
                 </TabsList>
 
                 <TabsContent value="in">
-                  <form onSubmit={signIn} className="space-y-4 pt-4 text-start">
+                  <form onSubmit={signIn} className="space-y-4 pt-4 text-left">
                     <div className="space-y-2">
-                      <Label htmlFor="email" className="block text-start">{t("email")}</Label>
+                      <Label htmlFor="email" className="block text-left">{t("email")}</Label>
                       <Input
                         id="email"
                         type="email"
                         required
                         dir="ltr"
-                        className="text-start"
+                        className="text-left"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="pw" className="block text-start">{t("password")}</Label>
+                      <Label htmlFor="pw" className="block text-left">{t("password")}</Label>
                       <Input
                         id="pw"
                         type="password"
                         required
                         dir="ltr"
-                        className="text-start"
+                        className="text-left"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                       />
@@ -246,32 +246,32 @@ function AuthPage() {
                 </TabsContent>
 
                 <TabsContent value="up">
-                  <form onSubmit={signUp} className="space-y-4 pt-4 text-start">
+                  <form onSubmit={signUp} className="space-y-4 pt-4 text-left">
                     <div className="space-y-2">
-                      <Label htmlFor="name" className="block text-start">{t("fullName")}</Label>
-                      <Input id="name" required className="text-start" value={fullName} onChange={(e) => setFullName(e.target.value)} />
+                      <Label htmlFor="name" className="block text-left">{t("fullName")}</Label>
+                      <Input id="name" required className="text-left" value={fullName} onChange={(e) => setFullName(e.target.value)} />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="email2" className="block text-start">{t("email")}</Label>
+                      <Label htmlFor="email2" className="block text-left">{t("email")}</Label>
                       <Input
                         id="email2"
                         type="email"
                         required
                         dir="ltr"
-                        className="text-start"
+                        className="text-left"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="pw2" className="block text-start">{t("password")}</Label>
+                      <Label htmlFor="pw2" className="block text-left">{t("password")}</Label>
                       <Input
                         id="pw2"
                         type="password"
                         required
                         minLength={8}
                         dir="ltr"
-                        className="text-start"
+                        className="text-left"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                       />
@@ -288,14 +288,16 @@ function AuthPage() {
 
             <div className="my-4 flex items-center gap-3">
               <span className="h-px flex-1 bg-border" />
-              <span className="text-xs text-muted-foreground">or</span>
+              <span className="text-xs text-muted-foreground">{ar ? "أو" : "or"}</span>
               <span className="h-px flex-1 bg-border" />
             </div>
-            <Button variant="outline" className="w-full" onClick={google}>
-              {t("continueWithGoogle")}
+            <Button variant="outline" className="w-full justify-center gap-2.5 rounded-xl border-border py-6" onClick={google}>
+              <GoogleBadge />
+              <span className="font-semibold">{t("continueWithGoogle")}</span>
             </Button>
           </CardContent>
         </Card>
+
 
         <p className="mt-6 text-center text-xs text-muted-foreground">
           <Link to="/" className="text-primary">
@@ -305,5 +307,18 @@ function AuthPage() {
         </p>
       </div>
     </div>
+  );
+}
+
+function GoogleBadge() {
+  return (
+    <span className="grid size-6 shrink-0 place-items-center rounded-full bg-white shadow-sm ring-1 ring-border">
+      <svg viewBox="0 0 24 24" className="size-4" aria-hidden="true">
+        <path fill="#4285F4" d="M23.5 12.3c0-.9-.1-1.5-.2-2.2H12v4.1h6.6c-.1 1.1-.9 2.8-2.5 3.9l-.02.15 3.6 2.8.25.02c2.3-2.1 3.6-5.2 3.6-8.8Z" />
+        <path fill="#34A853" d="M12 24c3.3 0 6-1.1 8-2.9l-3.8-3c-1 .7-2.4 1.2-4.2 1.2a7.3 7.3 0 0 1-6.9-5l-.14.01-3.7 2.9-.05.14C3.2 21.3 7.3 24 12 24Z" />
+        <path fill="#FBBC05" d="M5.1 14.3a7.2 7.2 0 0 1 0-4.6l-.01-.15L1.3 6.6l-.12.06a12 12 0 0 0 0 10.7l3.9-3.05Z" />
+        <path fill="#EA4335" d="M12 4.7c2.4 0 4 1 4.9 1.9l3.6-3.5C18 1.1 15.3 0 12 0 7.3 0 3.2 2.7 1.2 6.7l3.9 3a7.3 7.3 0 0 1 6.9-5Z" />
+      </svg>
+    </span>
   );
 }

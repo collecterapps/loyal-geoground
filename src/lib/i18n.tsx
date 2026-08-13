@@ -130,7 +130,39 @@ export const dict: Dict = {
   sendingLink: { ar: "جارٍ إرسال رابط الاستعادة...", en: "Sending the reset link..." },
   done: { ar: "اكتمل", en: "Done" },
 
+  about: { ar: "حول منصة التطبيق", en: "About the platform" },
+  learnMore: { ar: "تعرف أكثر..", en: "Learn more.." },
+  contact: { ar: "تواصل معنا", en: "Contact us" },
+  privacy: { ar: "سياسة الخصوصية", en: "Privacy policy" },
+  terms: { ar: "الشروط والأحكام", en: "Terms & conditions" },
+  support: { ar: "الدعم والمساعدة", en: "Support & help" },
+  name: { ar: "الاسم", en: "Name" },
+  subject: { ar: "الموضوع", en: "Subject" },
+  message: { ar: "الرسالة", en: "Message" },
+  sendMessage: { ar: "إرسال الرسالة", en: "Send message" },
+  sending: { ar: "جارٍ الإرسال...", en: "Sending..." },
+  messageSent: { ar: "تم إرسال رسالتك بنجاح، سنعود إليك قريباً.", en: "Your message was sent successfully — we'll get back to you soon." },
+  messageFailed: { ar: "تعذّر إرسال الرسالة", en: "Could not send your message" },
+  beforeSendNote: {
+    ar: "تأكد من صحة بريدك الإلكتروني قبل الإرسال حتى نتمكن من الرد عليك.",
+    en: "Please double-check your email before sending so we can reply to you.",
+  },
+  viewMap: { ar: "عرض الخريطة التفاعلية", en: "Interactive map view" },
+  mapView: { ar: "الخريطة التفاعلية", en: "Interactive map" },
+  refreshSurvey: { ar: "تحديث المسح والتحليل", en: "Refresh survey & analysis" },
+  refreshing: { ar: "جارٍ تحديث المسح...", en: "Refreshing survey..." },
+  refreshed: { ar: "تم تحديث نتائج الاستكشاف وحفظها", en: "Exploration results refreshed and saved" },
+  sentinelKeys: { ar: "مفاتيح Sentinel Hub", en: "Sentinel Hub keys" },
+  clientId: { ar: "معرّف العميل (Client ID)", en: "Client ID" },
+  clientSecret: { ar: "المفتاح السري (Client Secret)", en: "Client secret" },
+  testKeys: { ar: "اختبار المفاتيح", en: "Test keys" },
+  keysValid: { ar: "المفاتيح صالحة وتعمل بنجاح", en: "Keys are valid and working" },
+  keysInvalid: { ar: "المفاتيح غير صالحة أو منتهية الصلاحية", en: "Keys are invalid or expired" },
+  close: { ar: "إغلاق", en: "Close" },
+  mapLayers: { ar: "طبقات الخريطة", en: "Map layers" },
+  legend: { ar: "الأسطورة", en: "Legend" },
 };
+
 
 export function useT() {
   const { lang } = useI18n();

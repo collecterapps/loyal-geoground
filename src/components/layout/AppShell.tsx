@@ -15,7 +15,13 @@ import {
   Landmark,
   LayoutDashboard,
   LogOut,
+  LogIn,
+  UserPlus,
+  Info,
+  LifeBuoy,
+  Mail,
 } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
@@ -42,8 +48,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, isAdmin } = useAuth();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const ar = lang === "ar";
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState("");
+
 
   const signOut = async () => {
     await supabase.auth.signOut();
@@ -128,12 +136,49 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <LogOut className="size-4" />
                     {t("signOut")}
                   </button>
-                ) : null}
+                ) : (
+                  <>
+                    <p className="px-3 pt-4 pb-1 text-xs font-semibold text-muted-foreground">{t("signIn")}</p>
+                    <Link
+                      to="/auth"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-3 rounded-xl bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-90"
+                    >
+                      <LogIn className="size-4" />
+                      {t("signIn")}
+                      <Badge variant="secondary" className="ms-auto text-[10px]">{t("account")}</Badge>
+                    </Link>
+                    <Link
+                      to="/auth"
+                      onClick={() => setMenuOpen(false)}
+                      className="mt-1.5 flex items-center gap-3 rounded-xl border border-primary/40 px-3 py-2.5 text-sm font-semibold text-primary transition hover:bg-accent"
+                    >
+                      <UserPlus className="size-4" />
+                      {t("signUp")}
+                      <Badge className="ms-auto text-[10px]">{ar ? "مجاني" : "Free"}</Badge>
+                    </Link>
+                  </>
+                )}
+
+                <p className="px-3 pt-4 pb-1 text-xs font-semibold text-muted-foreground">{t("about")}</p>
+                {[
+                  { to: "/about", label: t("about"), icon: Info },
+                  { to: "/support", label: t("support"), icon: LifeBuoy },
+                  { to: "/contact", label: t("contact"), icon: Mail },
+                ].map((l) => (
+                  <Link
+                    key={l.to}
+                    to={l.to}
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-accent"
+                  >
+                    <l.icon className="size-4 text-primary" />
+                    {l.label}
+                  </Link>
+                ))}
               </nav>
-              <p className="absolute bottom-4 w-full text-center text-xs text-muted-foreground">
-                © 2026 {t("developer")}
-              </p>
             </SheetContent>
+
           </Sheet>
 
           <Link to="/" className="flex items-center gap-2">
@@ -200,9 +245,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </nav>
 
-      <footer className="hidden border-t border-border/70 bg-background/60 py-4 text-center text-xs text-muted-foreground md:block">
-        © 2026 {t("developer")} — {t("appName")}
+      <footer className="border-t border-border/70 bg-background/70 px-4 pt-5 pb-24 text-center text-xs text-muted-foreground md:pb-5">
+        <nav className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-x-4 gap-y-2">
+          {[
+            { to: "/about", label: t("about") },
+            { to: "/support", label: t("support") },
+            { to: "/contact", label: t("contact") },
+            { to: "/privacy", label: t("privacy") },
+            { to: "/terms", label: t("terms") },
+          ].map((l) => (
+            <Link key={l.to} to={l.to} className="font-medium transition-colors hover:text-primary">
+              {l.label}
+            </Link>
+          ))}
+        </nav>
+        <p className="mt-3">
+          © 2026 {t("developer")} — {t("appName")}
+        </p>
       </footer>
+
     </div>
   );
 }

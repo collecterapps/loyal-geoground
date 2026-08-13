@@ -40,6 +40,16 @@ function scoreColor(score: number) {
   return score >= 70 ? "#16a34a" : score >= 45 ? "#f59e0b" : "#ef4444";
 }
 
+/** Exposes the Leaflet instance to the surrounding React tree (used by the bottom zoom controls). */
+function MapBridge({ onReady }: { onReady: (m: L.Map) => void }) {
+  const map = useMap();
+  useEffect(() => {
+    onReady(map);
+  }, [map, onReady]);
+  return null;
+}
+
+
 export default function LeafletMap({
   lat,
   lon,

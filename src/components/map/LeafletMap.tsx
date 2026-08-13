@@ -56,7 +56,7 @@ export default function LeafletMap({
   radiusKm,
   targets = [],
   onPick,
-  height = 340,
+  height = 420,
   ar = true,
   showTools = true,
 }: {
@@ -76,9 +76,11 @@ export default function LeafletMap({
   const [openLegend, setOpenLegend] = useState(false);
   const [gps, setGps] = useState<{ lat: number; lon: number } | null>(null);
   const [gpsError, setGpsError] = useState<string | null>(null);
+  const [map, setMap] = useState<L.Map | null>(null);
 
   const cfg = BASES[base];
-  const baseList = useMemo(() => Object.entries(BASES) as [BaseKey, (typeof BASES)[BaseKey]][], []);
+  const baseList = useMemo(() => MAP_LAYERS, []);
+
 
   const locate = () => {
     setGpsError(null);

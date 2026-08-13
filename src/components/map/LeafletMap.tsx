@@ -14,47 +14,10 @@ const pin = L.divIcon({
   iconAnchor: [9, 9],
 });
 
-const gibsDate = () => new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10);
+import { MAP_LAYERS, LABELS_LAYER, CONFIDENCE_THRESHOLDS, type BaseKey } from "@/lib/map-layers";
 
-type BaseKey = "satellite" | "topo" | "relief" | "truecolor" | "thermal";
+const BASES = Object.fromEntries(MAP_LAYERS.map((l) => [l.key, l])) as Record<BaseKey, (typeof MAP_LAYERS)[number]>;
 
-const BASES: Record<BaseKey, { ar: string; en: string; url: string; maxNative: number; attribution: string }> = {
-  satellite: {
-    ar: "مرئية فضائية عالية الدقة (Esri)",
-    en: "High-resolution imagery (Esri)",
-    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    maxNative: 19,
-    attribution: "&copy; Esri, Maxar, Earthstar Geographics",
-  },
-  topo: {
-    ar: "طبقة التضاريس والكنتور",
-    en: "Topographic / contour layer",
-    url: "https://a.tile.opentopomap.org/{z}/{x}/{y}.png",
-    maxNative: 17,
-    attribution: "&copy; OpenTopoMap (CC-BY-SA)",
-  },
-  relief: {
-    ar: "الظل التضاريسي (Hillshade)",
-    en: "Terrain hillshade",
-    url: "https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}",
-    maxNative: 16,
-    attribution: "&copy; Esri Elevation",
-  },
-  truecolor: {
-    ar: "مرئية يومية (NASA GIBS — VIIRS)",
-    en: "Daily imagery (NASA GIBS — VIIRS)",
-    url: `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/${gibsDate()}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`,
-    maxNative: 9,
-    attribution: "NASA EOSDIS GIBS",
-  },
-  thermal: {
-    ar: "حرارة سطح الأرض LST (MODIS)",
-    en: "Land surface temperature (MODIS)",
-    url: `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_Land_Surface_Temp_Day/default/${gibsDate()}/GoogleMapsCompatible_Level7/{z}/{y}/{x}.png`,
-    maxNative: 7,
-    attribution: "NASA EOSDIS GIBS — MODIS LST",
-  },
-};
 
 function Recenter({ lat, lon }: { lat: number; lon: number }) {
   const map = useMap();

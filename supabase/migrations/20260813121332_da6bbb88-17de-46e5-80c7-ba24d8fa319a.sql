@@ -1,0 +1,1 @@
+GRANT EXECUTE ON FUNCTION public._tmp_rls_probe() TO service_role, postgres;

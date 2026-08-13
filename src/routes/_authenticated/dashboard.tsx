@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { adminDirectoryFn } from "@/lib/admin.functions";
 import { useT } from "@/lib/i18n";
 import { toast } from "sonner";
 
@@ -36,8 +37,15 @@ function DashboardPage() {
 
   useEffect(() => {
     if (!isAdmin) return;
-    supabase.from("profiles").select("id,email,full_name").then(({ data }) => setUsers(data ?? []));
-    supabase.from("user_roles").select("user_id,role").then(({ data }) => setRoles(data ?? []));
+    adminDirectoryFn()
+      .then((d) => {
+        setUsers(d.users);
+        setRoles(d.roles);
+      })
+      .catch(() => {
+        setUsers([]);
+        setRoles([]);
+      });
     supabase
       .from("seo_settings")
       .select("site_title,site_description,keywords,robots")

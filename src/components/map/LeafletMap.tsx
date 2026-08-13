@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { MapContainer, TileLayer, Marker, Circle, CircleMarker, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { Compass, Crosshair, Layers, Info } from "lucide-react";
+import { Compass, Crosshair, Layers, Info, X, Plus, Minus } from "lucide-react";
+
 
 export type MapTarget = { latitude: number; longitude: number; score: number; rank: number };
 
@@ -13,47 +14,10 @@ const pin = L.divIcon({
   iconAnchor: [9, 9],
 });
 
-const gibsDate = () => new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10);
+import { MAP_LAYERS, LABELS_LAYER, CONFIDENCE_THRESHOLDS, type BaseKey } from "@/lib/map-layers";
 
-type BaseKey = "satellite" | "topo" | "relief" | "truecolor" | "thermal";
+const BASES = Object.fromEntries(MAP_LAYERS.map((l) => [l.key, l])) as Record<BaseKey, (typeof MAP_LAYERS)[number]>;
 
-const BASES: Record<BaseKey, { ar: string; en: string; url: string; maxNative: number; attribution: string }> = {
-  satellite: {
-    ar: "مرئية فضائية عالية الدقة (Esri)",
-    en: "High-resolution imagery (Esri)",
-    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    maxNative: 19,
-    attribution: "&copy; Esri, Maxar, Earthstar Geographics",
-  },
-  topo: {
-    ar: "طبقة التضاريس والكنتور",
-    en: "Topographic / contour layer",
-    url: "https://a.tile.opentopomap.org/{z}/{x}/{y}.png",
-    maxNative: 17,
-    attribution: "&copy; OpenTopoMap (CC-BY-SA)",
-  },
-  relief: {
-    ar: "الظل التضاريسي (Hillshade)",
-    en: "Terrain hillshade",
-    url: "https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}",
-    maxNative: 16,
-    attribution: "&copy; Esri Elevation",
-  },
-  truecolor: {
-    ar: "مرئية يومية (NASA GIBS — VIIRS)",
-    en: "Daily imagery (NASA GIBS — VIIRS)",
-    url: `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/${gibsDate()}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`,
-    maxNative: 9,
-    attribution: "NASA EOSDIS GIBS",
-  },
-  thermal: {
-    ar: "حرارة سطح الأرض LST (MODIS)",
-    en: "Land surface temperature (MODIS)",
-    url: `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_Land_Surface_Temp_Day/default/${gibsDate()}/GoogleMapsCompatible_Level7/{z}/{y}/{x}.png`,
-    maxNative: 7,
-    attribution: "NASA EOSDIS GIBS — MODIS LST",
-  },
-};
 
 function Recenter({ lat, lon }: { lat: number; lon: number }) {
   const map = useMap();
@@ -76,13 +40,23 @@ function scoreColor(score: number) {
   return score >= 70 ? "#16a34a" : score >= 45 ? "#f59e0b" : "#ef4444";
 }
 
+/** Exposes the Leaflet instance to the surrounding React tree (used by the bottom zoom controls). */
+function MapBridge({ onReady }: { onReady: (m: L.Map) => void }) {
+  const map = useMap();
+  useEffect(() => {
+    onReady(map);
+  }, [map, onReady]);
+  return null;
+}
+
+
 export default function LeafletMap({
   lat,
   lon,
   radiusKm,
   targets = [],
   onPick,
-  height = 340,
+  height = 420,
   ar = true,
   showTools = true,
 }: {
@@ -102,9 +76,11 @@ export default function LeafletMap({
   const [openLegend, setOpenLegend] = useState(false);
   const [gps, setGps] = useState<{ lat: number; lon: number } | null>(null);
   const [gpsError, setGpsError] = useState<string | null>(null);
+  const [map, setMap] = useState<L.Map | null>(null);
 
   const cfg = BASES[base];
-  const baseList = useMemo(() => Object.entries(BASES) as [BaseKey, (typeof BASES)[BaseKey]][], []);
+  const baseList = useMemo(() => MAP_LAYERS, []);
+
 
   const locate = () => {
     setGpsError(null);
@@ -137,25 +113,34 @@ export default function LeafletMap({
         zoomSnap={0.25}
         zoomDelta={0.5}
         wheelPxPerZoomLevel={90}
+        zoomControl={false}
+        preferCanvas
         style={{ height: "100%", width: "100%" }}
         scrollWheelZoom
       >
+        <MapBridge onReady={setMap} />
         <TileLayer
           key={base}
           attribution={cfg.attribution}
           url={cfg.url}
           maxNativeZoom={cfg.maxNative}
           maxZoom={21}
+          keepBuffer={4}
+          updateWhenZooming={false}
+          updateWhenIdle={false}
           detectRetina
         />
         {labels ? (
           <TileLayer
-            url="https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"
+            url={LABELS_LAYER.url}
             maxNativeZoom={19}
             maxZoom={21}
+            keepBuffer={4}
+            updateWhenIdle={false}
             opacity={0.75}
           />
         ) : null}
+
 
         <Recenter lat={lat} lon={lon} />
         {onPick ? <ClickHandler onPick={onPick} /> : null}
@@ -211,24 +196,35 @@ export default function LeafletMap({
           </div>
 
           {openLayers ? (
-            <div className="pointer-events-auto w-64 rounded-xl border border-white/50 bg-white/95 p-3 text-[11px] shadow-lg backdrop-blur">
-              <p className="mb-2 font-bold text-slate-800">{ar ? "طبقات الخريطة" : "Map layers"}</p>
+            <div className="pointer-events-auto w-72 rounded-xl border border-white/50 bg-white/95 p-3 text-[11px] shadow-lg backdrop-blur">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="font-bold text-slate-800">{ar ? "طبقات الخريطة" : "Map layers"}</p>
+                <button
+                  type="button"
+                  aria-label={ar ? "إغلاق" : "Close"}
+                  onClick={() => setOpenLayers(false)}
+                  className="grid size-6 place-items-center rounded-full bg-slate-100 text-slate-600 transition hover:bg-slate-200"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </div>
               <div className="space-y-1">
-                {baseList.map(([k, v]) => (
+                {baseList.map((v) => (
                   <button
-                    key={k}
+                    key={v.key}
                     type="button"
-                    onClick={() => setBase(k)}
-                    className={`block w-full rounded-md px-2 py-1.5 text-start ${base === k ? "bg-sky-100 font-semibold text-sky-800" : "text-slate-600 hover:bg-slate-100"}`}
+                    onClick={() => setBase(v.key)}
+                    className={`block w-full rounded-md px-2 py-1.5 text-start ${base === v.key ? "bg-sky-100 font-semibold text-sky-800" : "text-slate-600 hover:bg-slate-100"}`}
                   >
-                    {ar ? v.ar : v.en}
+                    <span className="block">{ar ? v.ar : v.en}</span>
+                    <span className="block text-[10px] font-normal text-slate-500">{ar ? v.descAr : v.descEn}</span>
                   </button>
                 ))}
               </div>
               <div className="mt-2 space-y-1 border-t pt-2 text-slate-700">
                 <label className="flex items-center gap-2">
                   <input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} />
-                  {ar ? "أسماء الأماكن والحدود" : "Place names & boundaries"}
+                  {ar ? LABELS_LAYER.ar : LABELS_LAYER.en}
                 </label>
                 <label className="flex items-center gap-2">
                   <input type="checkbox" checked={showTargets} onChange={(e) => setShowTargets(e.target.checked)} />
@@ -240,32 +236,36 @@ export default function LeafletMap({
 
           {openLegend ? (
             <div className="pointer-events-auto w-72 rounded-xl border border-white/50 bg-white/95 p-3 text-[11px] leading-5 shadow-lg backdrop-blur">
-              <p className="mb-2 font-bold text-slate-800">{ar ? "أسطورة الخريطة وعتبات الثقة" : "Legend & confidence thresholds"}</p>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="font-bold text-slate-800">{ar ? "أسطورة الخريطة وعتبات الثقة" : "Legend & confidence thresholds"}</p>
+                <button
+                  type="button"
+                  aria-label={ar ? "إغلاق" : "Close"}
+                  onClick={() => setOpenLegend(false)}
+                  className="grid size-6 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-600 transition hover:bg-slate-200"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </div>
               <ul className="space-y-1.5 text-slate-700">
+                {CONFIDENCE_THRESHOLDS.map((c) => (
+                  <li key={c.color} className="flex items-center gap-2">
+                    <span className="size-3 shrink-0 rounded-full" style={{ background: c.color }} />
+                    {ar ? c.ar : c.en}
+                  </li>
+                ))}
                 <li className="flex items-center gap-2">
-                  <span className="size-3 rounded-full" style={{ background: "#16a34a" }} />
-                  {ar ? "إمكانية مرتفعة ≥ 70% — أولوية للحفر/التنقيب" : "High potential ≥ 70% — drill/dig priority"}
-                </li>
-                <li className="flex items-center gap-2">
-                  <span className="size-3 rounded-full" style={{ background: "#f59e0b" }} />
-                  {ar ? "إمكانية متوسطة 45–69% — يلزم مسح أرضي" : "Moderate 45–69% — ground survey required"}
-                </li>
-                <li className="flex items-center gap-2">
-                  <span className="size-3 rounded-full" style={{ background: "#ef4444" }} />
-                  {ar ? "إمكانية منخفضة < 45%" : "Low potential < 45%"}
-                </li>
-                <li className="flex items-center gap-2">
-                  <span className="size-3 rounded-full border-2 border-sky-400" />
+                  <span className="size-3 shrink-0 rounded-full border-2 border-sky-400" />
                   {ar ? "دائرة نطاق المسح (نصف القطر بالكيلومتر)" : "Survey radius circle (km)"}
                 </li>
               </ul>
               <p className="mt-2 border-t pt-2 font-semibold text-slate-800">{ar ? "وصف الطبقات" : "Layer descriptions"}</p>
               <ul className="mt-1 space-y-1 text-slate-600">
-                <li>{ar ? "مرئية Esri: تفاصيل سطحية عالية الدقة للتحقق البصري." : "Esri imagery: high-resolution surface detail."}</li>
-                <li>{ar ? "التضاريس: كنتور وميل السطح لتتبع الصدوع والمجاري." : "Topography: contours and slope for faults and drainage."}</li>
-                <li>{ar ? "الظل التضاريسي: إبراز الخطوط البنيوية (Lineaments)." : "Hillshade: highlights structural lineaments."}</li>
-                <li>{ar ? "VIIRS اليومية: تغطية سحابية وتغيّرات حديثة." : "VIIRS daily: cloud cover and recent change."}</li>
-                <li>{ar ? "حرارة السطح LST: الشذوذ الحراري (فراغات/رطوبة/مبانٍ مدفونة)." : "LST: thermal anomalies (voids, moisture, buried structures)."}</li>
+                {MAP_LAYERS.map((l) => (
+                  <li key={l.key}>
+                    <b>{ar ? l.ar : l.en}:</b> {ar ? l.useAr : l.useEn}
+                  </li>
+                ))}
               </ul>
             </div>
           ) : null}
@@ -275,6 +275,27 @@ export default function LeafletMap({
           ) : null}
         </div>
       ) : null}
+
+      {/* Zoom controls, bottom of the map frame */}
+      <div className="absolute inset-x-0 bottom-2 z-[500] flex justify-center gap-2">
+        <button
+          type="button"
+          aria-label="zoom in"
+          onClick={() => map?.zoomIn()}
+          className="grid size-9 place-items-center rounded-full border border-white/50 bg-white/90 text-slate-700 shadow-md backdrop-blur transition hover:bg-white"
+        >
+          <Plus className="size-4" />
+        </button>
+        <button
+          type="button"
+          aria-label="zoom out"
+          onClick={() => map?.zoomOut()}
+          className="grid size-9 place-items-center rounded-full border border-white/50 bg-white/90 text-slate-700 shadow-md backdrop-blur transition hover:bg-white"
+        >
+          <Minus className="size-4" />
+        </button>
+      </div>
     </div>
   );
 }
+

@@ -5,6 +5,48 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useI18n, useT, dict } from "@/lib/i18n";
 
+const SITE_LD = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://loyal-geoground.lovable.app/#website",
+      name: "Loyal GeoGround",
+      url: "https://loyal-geoground.lovable.app",
+      inLanguage: ["ar", "en"],
+      publisher: { "@id": "https://loyal-geoground.lovable.app/#org" },
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://loyal-geoground.lovable.app/#org",
+      name: "Loyal GeoGround",
+      url: "https://loyal-geoground.lovable.app",
+      logo: "https://loyal-geoground.lovable.app/icon-512.png",
+      founder: { "@type": "Person", name: "Eng. Kanaan Al-Salehy" },
+      contactPoint: [
+        { "@type": "ContactPoint", contactType: "customer support", email: "loyalyem@gmail.com", availableLanguage: ["ar", "en"] },
+      ],
+    },
+    {
+      "@type": "SoftwareApplication",
+      name: "Loyal GeoGround",
+      applicationCategory: "BusinessApplication",
+      operatingSystem: "Web, Android, iOS, Windows",
+      url: "https://loyal-geoground.lovable.app",
+      description:
+        "منصة المسح عبر الأقمار الصناعية واستكشاف المياه الجوفية والمعادن ومصادر الطاقة والمدن المدفونة باستخدام Sentinel و Landsat والتحليل الجيومكاني.",
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+      featureList: [
+        "Groundwater exploration",
+        "Mineral exploration",
+        "Energy resources exploration",
+        "Buried cities & structures detection",
+        "DOCX / XLSX reporting",
+      ],
+    },
+  ],
+};
+
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
@@ -20,9 +62,11 @@ export const Route = createFileRoute("/")({
         content: "Groundwater, minerals, energy and buried-city exploration from satellite and geospatial data.",
       },
     ],
+    scripts: [{ type: "application/ld+json", children: JSON.stringify(SITE_LD) }],
   }),
   component: Index,
 });
+
 
 const tools = [
   { tool: "groundwater", icon: Droplets },
@@ -55,11 +99,12 @@ function Index() {
               {t("startExploring")}
             </Button>
           </Link>
-          <Link to="/reports">
+          <Link to="/about">
             <Button size="lg" variant="outline" className="rounded-full px-7">
-              {t("reports")}
+              {t("learnMore")}
             </Button>
           </Link>
+
         </div>
       </section>
 

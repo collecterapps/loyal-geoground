@@ -113,25 +113,34 @@ export default function LeafletMap({
         zoomSnap={0.25}
         zoomDelta={0.5}
         wheelPxPerZoomLevel={90}
+        zoomControl={false}
+        preferCanvas
         style={{ height: "100%", width: "100%" }}
         scrollWheelZoom
       >
+        <MapBridge onReady={setMap} />
         <TileLayer
           key={base}
           attribution={cfg.attribution}
           url={cfg.url}
           maxNativeZoom={cfg.maxNative}
           maxZoom={21}
+          keepBuffer={4}
+          updateWhenZooming={false}
+          updateWhenIdle={false}
           detectRetina
         />
         {labels ? (
           <TileLayer
-            url="https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"
+            url={LABELS_LAYER.url}
             maxNativeZoom={19}
             maxZoom={21}
+            keepBuffer={4}
+            updateWhenIdle={false}
             opacity={0.75}
           />
         ) : null}
+
 
         <Recenter lat={lat} lon={lon} />
         {onPick ? <ClickHandler onPick={onPick} /> : null}

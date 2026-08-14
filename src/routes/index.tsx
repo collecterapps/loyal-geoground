@@ -22,6 +22,8 @@ import {
 import { AppShell } from "@/components/layout/AppShell";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+
 import { useI18n, useT, dict } from "@/lib/i18n";
 
 const SITE_LD = {

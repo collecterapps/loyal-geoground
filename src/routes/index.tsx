@@ -82,6 +82,82 @@ const capabilities = [
   { icon: Waves, ar: "الصدوع ومسارات الأنهار القديمة", en: "Faults & paleo-river channels" },
 ];
 
+const features = [
+  {
+    icon: Map,
+    badge: "badgeLive",
+    ar: "خريطة تفاعلية متعددة الطبقات",
+    en: "Multi-layer interactive map",
+    descAr: "مرئيات Esri عالية الدقة، تضاريس وكنتور، ظل تضاريسي، مرئيات VIIRS اليومية وحرارة السطح MODIS مع بوصلة وGPS.",
+    descEn: "Esri high-resolution imagery, topography, hillshade, daily VIIRS and MODIS land surface temperature, with compass and GPS.",
+  },
+  {
+    icon: LayoutList,
+    badge: "badgePro",
+    ar: "قائمة مهام التحليل الحيّة",
+    en: "Live analysis task list",
+    descAr: "متابعة كل خطوة معالجة بحالات: بالانتظار، جارٍ التنفيذ، مصدر بديل، تعذّر التنفيذ، مكتملة.",
+    descEn: "Track every processing step: queued, running, fallback source, failed and completed.",
+  },
+  {
+    icon: FileDown,
+    badge: "badgePro",
+    ar: "تقارير DOCX و XLSX",
+    en: "DOCX & XLSX reports",
+    descAr: "تقارير منسّقة بهوية Sky Blue / Snow White تتضمن الخرائط والمؤشرات وكتالوج الطبقات وسجل الأحداث.",
+    descEn: "Formatted Sky Blue / Snow White reports with maps, indicators, layer catalogue and the processing log.",
+  },
+  {
+    icon: Database,
+    badge: "badgeLive",
+    ar: "حفظ واسترجاع حسب رقم الاستكشاف",
+    en: "Save & retrieve by exploration ID",
+    descAr: "كل عملية استكشاف تُحفظ برقم تعريفي مع نتائجها وطبقاتها وإمكانية إعادة تشغيل المسح لاحقاً.",
+    descEn: "Every exploration is stored with an ID, its results and layers, and can be re-run at any time.",
+  },
+  {
+    icon: RefreshCw,
+    badge: "badgeNew",
+    ar: "تحديث المسح والتحليل",
+    en: "Refresh survey & analysis",
+    descAr: "أعد تشغيل سلسلة المعالجات لأي استكشاف محفوظ للحصول على أحدث المرئيات والمؤشرات.",
+    descEn: "Re-run the processing chain on any saved exploration for the latest imagery and indicators.",
+  },
+  {
+    icon: Brain,
+    badge: "badgePro",
+    ar: "تحليل ذكي وتوصيات فنية",
+    en: "Smart analysis & recommendations",
+    descAr: "قراءة مدمجة للمؤشرات مع تقدير الأعماق وترتيب النطاقات المرشحة وتوصيات الحفر أو التنقيب.",
+    descEn: "Combined indicator reading with depth estimates, ranked candidate targets and drilling recommendations.",
+  },
+  {
+    icon: Languages,
+    badge: "badgeFree",
+    ar: "عربي / إنجليزي مع RTL و LTR",
+    en: "Arabic / English with RTL & LTR",
+    descAr: "تبديل فوري للغة مع دعم كامل لاتجاه الواجهة في جميع الشاشات.",
+    descEn: "Instant language switching with full interface direction support on every screen.",
+  },
+  {
+    icon: Smartphone,
+    badge: "badgeFree",
+    ar: "تطبيق PWA قابل للتثبيت",
+    en: "Installable PWA app",
+    descAr: "ثبّت المنصة على الجوال أو سطح المكتب واعمل بواجهة أصلية سريعة.",
+    descEn: "Install the platform on mobile or desktop and work in a fast native-like shell.",
+  },
+  {
+    icon: ShieldCheck,
+    badge: "badgePro",
+    ar: "حسابات آمنة وصلاحيات",
+    en: "Secure accounts & permissions",
+    descAr: "مصادقة كاملة مع استعادة كلمة المرور، ولوحة تحكم إدارية مخصّصة للمشرفين فقط.",
+    descEn: "Full authentication with password recovery, and an admin dashboard restricted to administrators.",
+  },
+];
+
+
 function Index() {
   const t = useT();
   const { lang } = useI18n();

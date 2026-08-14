@@ -174,6 +174,23 @@ export async function buildExplorationDocx(opts: { result: AnalysisResult; code:
       ]
     : [];
 
+  const layerRows = [
+    new TableRow({
+      tableHeader: true,
+      children: [cell("الطبقة", true, true), cell("المزوّد", true, true), cell("الوصف", true, true), cell("الاستخدام في التحليل", true, true)],
+    }),
+    ...MAP_LAYERS.map(
+      (l) =>
+        new TableRow({
+          children: [cell(l.ar), cell(l.provider), cell(l.descAr), cell(l.useAr)],
+        }),
+    ),
+    new TableRow({
+      children: [cell(LABELS_LAYER.ar), cell(LABELS_LAYER.provider), cell(LABELS_LAYER.descAr), cell("طبقة مرجعية فوق الطبقة الأساسية")],
+    }),
+  ];
+
+
   const doc = new Document({
     sections: [
       {

@@ -168,9 +168,20 @@ function AuthPage() {
     navigate({ to: "/", replace: true });
   };
 
+  const fieldAlign = ar ? "text-right" : "text-left";
+
   return (
-    <div className="flex min-h-dvh items-center justify-center surface-sky px-4 py-10" dir={dir}>
-      <div className="w-full max-w-md">
+    <div className="min-h-dvh surface-sky px-4 pb-10 pt-4" dir={dir}>
+      <div className="mx-auto w-full max-w-md">
+        <div className="mb-4 flex">
+          <Link to="/">
+            <Button variant="outline" size="sm" className="rounded-full">
+              {ar ? <ArrowRight className="size-4" /> : <ArrowLeft className="size-4" />}
+              {t("backToHome")}
+            </Button>
+          </Link>
+        </div>
+
         <div className="mb-6 text-center">
           <LogoMark size={64} className="mx-auto rounded-2xl shadow-float" />
           <h1 className="mt-3 text-2xl font-extrabold">{t("appName")}</h1>
@@ -178,18 +189,18 @@ function AuthPage() {
         </div>
 
         <Card>
-          <CardContent className="p-5 text-left" dir="ltr">
+          <CardContent className="p-5 text-start" dir={dir}>
             {resetMode ? (
-              <form onSubmit={sendReset} className="space-y-4 text-left">
-                <h2 className="text-lg font-bold text-left">{t("resetPassword")}</h2>
+              <form onSubmit={sendReset} className="space-y-4 text-start">
+                <h2 className="text-lg font-bold text-start">{t("resetPassword")}</h2>
                 <div className="space-y-2">
-                  <Label htmlFor="r-email" className="block text-left">{t("email")}</Label>
+                  <Label htmlFor="r-email" className="block text-start">{t("email")}</Label>
                   <Input
                     id="r-email"
                     type="email"
                     required
                     dir="ltr"
-                    className="text-left"
+                    className={fieldAlign}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                   />
@@ -209,27 +220,27 @@ function AuthPage() {
                 </TabsList>
 
                 <TabsContent value="in">
-                  <form onSubmit={signIn} className="space-y-4 pt-4 text-left">
+                  <form onSubmit={signIn} className="space-y-4 pt-4 text-start">
                     <div className="space-y-2">
-                      <Label htmlFor="email" className="block text-left">{t("email")}</Label>
+                      <Label htmlFor="email" className="block text-start">{t("email")}</Label>
                       <Input
                         id="email"
                         type="email"
                         required
                         dir="ltr"
-                        className="text-left"
+                        className={fieldAlign}
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="pw" className="block text-left">{t("password")}</Label>
+                      <Label htmlFor="pw" className="block text-start">{t("password")}</Label>
                       <Input
                         id="pw"
                         type="password"
                         required
                         dir="ltr"
-                        className="text-left"
+                        className={fieldAlign}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                       />
@@ -246,32 +257,38 @@ function AuthPage() {
                 </TabsContent>
 
                 <TabsContent value="up">
-                  <form onSubmit={signUp} className="space-y-4 pt-4 text-left">
+                  <form onSubmit={signUp} className="space-y-4 pt-4 text-start">
                     <div className="space-y-2">
-                      <Label htmlFor="name" className="block text-left">{t("fullName")}</Label>
-                      <Input id="name" required className="text-left" value={fullName} onChange={(e) => setFullName(e.target.value)} />
+                      <Label htmlFor="name" className="block text-start">{t("fullName")}</Label>
+                      <Input
+                        id="name"
+                        required
+                        className="text-start"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                      />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="email2" className="block text-left">{t("email")}</Label>
+                      <Label htmlFor="email2" className="block text-start">{t("email")}</Label>
                       <Input
                         id="email2"
                         type="email"
                         required
                         dir="ltr"
-                        className="text-left"
+                        className={fieldAlign}
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="pw2" className="block text-left">{t("password")}</Label>
+                      <Label htmlFor="pw2" className="block text-start">{t("password")}</Label>
                       <Input
                         id="pw2"
                         type="password"
                         required
                         minLength={8}
                         dir="ltr"
-                        className="text-left"
+                        className={fieldAlign}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                       />
@@ -298,17 +315,12 @@ function AuthPage() {
           </CardContent>
         </Card>
 
-
-        <p className="mt-6 text-center text-xs text-muted-foreground">
-          <Link to="/" className="text-primary">
-            {t("home")}
-          </Link>{" "}
-          · © 2026 {t("developer")}
-        </p>
+        <p className="mt-6 text-center text-xs text-muted-foreground">© 2026 {t("developer")}</p>
       </div>
     </div>
   );
 }
+
 
 function GoogleBadge() {
   return (

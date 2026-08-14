@@ -144,7 +144,28 @@ export default function LeafletMap({
 
         <Recenter lat={lat} lon={lon} />
         {onPick ? <ClickHandler onPick={onPick} /> : null}
-        <Marker position={[lat, lon]} icon={pin} />
+        <Marker
+          position={[lat, lon]}
+          icon={pin}
+          draggable={Boolean(onPick)}
+          eventHandlers={
+            onPick
+              ? {
+                  dragend: (e) => {
+                    const ll = (e.target as L.Marker).getLatLng();
+                    onPick(Number(ll.lat.toFixed(6)), Number(ll.lng.toFixed(6)));
+                  },
+                }
+              : {}
+          }
+        >
+          {onPick ? (
+            <Tooltip direction="top" offset={[0, -10]}>
+              {ar ? "اسحب المؤشر لتغيير الموقع" : "Drag the marker to move the location"}
+            </Tooltip>
+          ) : null}
+        </Marker>
+
         <Circle center={[lat, lon]} radius={radiusKm * 1000} pathOptions={{ color: "#38bdf8", weight: 2, fillOpacity: 0.08 }} />
         {gps ? (
           <CircleMarker center={[gps.lat, gps.lon]} radius={7} pathOptions={{ color: "#2563eb", fillColor: "#60a5fa", fillOpacity: 0.9 }}>

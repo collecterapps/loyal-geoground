@@ -32,6 +32,8 @@ import { useI18n, useT } from "@/lib/i18n";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { PwaInstallButton } from "@/components/PwaInstallButton";
+import { useSocialLinks } from "@/hooks/useSocialLinks";
+
 import { LogoMark } from "@/components/brand/Logo";
 import { cn } from "@/lib/utils";
 
@@ -46,11 +48,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const t = useT();
   const { lang, toggle } = useI18n();
   const { user, isAdmin } = useAuth();
+  const socialLinks = useSocialLinks();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const ar = lang === "ar";
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState("");
+
 
 
   const signOut = async () => {
@@ -181,10 +185,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           </Sheet>
 
-          <Link to="/" className="flex items-center gap-2">
+          <Link to="/" className="flex min-w-0 items-center gap-2">
             <LogoMark size={36} />
-            <span className="hidden text-base font-bold sm:block">{t("appName")}</span>
+            <span className="flex min-w-0 flex-col leading-tight">
+              <span className="truncate text-sm font-extrabold sm:text-base">{t("appName")}</span>
+              <span className="hidden truncate text-[10px] font-medium text-muted-foreground sm:block">
+                {ar ? "المسح الفضائي واستكشاف الموارد" : "Satellite survey & resource exploration"}
+              </span>
+            </span>
           </Link>
+
 
           <div className="mx-auto hidden max-w-md flex-1 items-center md:flex">
             <div className="relative w-full">
@@ -259,6 +269,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Link>
           ))}
         </nav>
+        {socialLinks.length ? (
+          <div className="mx-auto mt-4 flex max-w-3xl flex-wrap items-center justify-center gap-2">
+            <span className="text-[11px] font-semibold text-foreground">{t("followUs")}:</span>
+            {socialLinks.map((s) => (
+              <a
+                key={s.id}
+                href={s.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-full border border-border bg-card px-3 py-1 text-[11px] font-medium transition-colors hover:border-primary hover:text-primary"
+              >
+                {s.label || s.platform}
+              </a>
+            ))}
+          </div>
+        ) : null}
+
         <p className="mt-3">
           © 2026 {t("developer")} — {t("appName")}
         </p>

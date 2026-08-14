@@ -17,7 +17,9 @@ import {
 } from "docx";
 import type { AnalysisResult } from "@/lib/geo/types";
 import { mapImageFn } from "@/lib/geo.functions";
+import { MAP_LAYERS, LABELS_LAYER } from "@/lib/map-layers";
 import logoUrl from "@/assets/logo.png";
+
 
 export const APP_URL = "https://loyal-geoground.lovable.app";
 export const APP_NAME = "Loyal GeoGround";
@@ -172,6 +174,23 @@ export async function buildExplorationDocx(opts: { result: AnalysisResult; code:
       ]
     : [];
 
+  const layerRows = [
+    new TableRow({
+      tableHeader: true,
+      children: [cell("الطبقة", true, true), cell("المزوّد", true, true), cell("الوصف", true, true), cell("الاستخدام في التحليل", true, true)],
+    }),
+    ...MAP_LAYERS.map(
+      (l) =>
+        new TableRow({
+          children: [cell(l.ar), cell(l.provider), cell(l.descAr), cell(l.useAr)],
+        }),
+    ),
+    new TableRow({
+      children: [cell(LABELS_LAYER.ar), cell(LABELS_LAYER.provider), cell(LABELS_LAYER.descAr), cell("طبقة مرجعية فوق الطبقة الأساسية")],
+    }),
+  ];
+
+
   const doc = new Document({
     sections: [
       {
@@ -231,7 +250,10 @@ export async function buildExplorationDocx(opts: { result: AnalysisResult; code:
           new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, alignment: AlignmentType.CENTER, rows: targetRows }),
           h("التوصيات الفنية"),
           ...result.recommendationsAr.map((r) => p(`• ${r}`)),
+          h("كتالوج طبقات الخريطة المستخدمة"),
+          new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, alignment: AlignmentType.CENTER, rows: layerRows }),
           h("مصادر البيانات"),
+
           ...result.sources.map((s) => p(`• ${s.name} — ${s.status === "ok" ? "متاح" : "غير متاح"}${s.detail ? ` (${s.detail})` : ""}`)),
           ...(eventRows.length
             ? [h("سجل أحداث المعالجة"), new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, alignment: AlignmentType.CENTER, rows: eventRows })]
@@ -372,6 +394,13 @@ export async function buildExplorationXlsx(opts: { result: AnalysisResult; code:
   }
   ws.addRow([]);
 
+  section("كتالوج طبقات الخريطة المستخدمة");
+  dataRow(["الطبقة", "المزوّد", "الوصف", "الاستخدام في التحليل"], true);
+  for (const l of MAP_LAYERS) dataRow([l.ar, l.provider, l.descAr, l.useAr]);
+  dataRow([LABELS_LAYER.ar, LABELS_LAYER.provider, LABELS_LAYER.descAr, "طبقة مرجعية فوق الطبقة الأساسية"]);
+  ws.addRow([]);
+
+
   section("مصادر البيانات وسجل الأحداث");
   dataRow(["المصدر", "الحالة", "التفاصيل", "—"], true);
   for (const s of result.sources) dataRow([s.name, s.status === "ok" ? "متاح" : "غير متاح", (s.detail ?? "—").slice(0, 180), "—"]);
@@ -383,6 +412,30 @@ export async function buildExplorationXlsx(opts: { result: AnalysisResult; code:
   fill(foot.number, 1, 4, SKY_SOFT);
   ws.getCell(foot.number, 1).font = { bold: true, color: { argb: `FF${SKY_DEEP}` } };
   center(foot.number);
+
+  /* Auto-fit column widths from the longest unmerged cell in each column, then auto-size row heights. */
+  for (let c = 1; c <= 4; c++) {
+    let widest = 14;
+    ws.eachRow((row) => {
+      const value = row.getCell(c).value;
+      const text =
+        value == null ? "" : typeof value === "object" && "text" in value ? String(value.text) : String(value);
+      if (text.length && text.length < 220) widest = Math.max(widest, Math.min(46, text.length + 4));
+    });
+    ws.getColumn(c).width = widest;
+  }
+  ws.eachRow((row) => {
+    const longest = Math.max(
+      ...[1, 2, 3, 4].map((c) => {
+        const v = row.getCell(c).value;
+        return v == null ? 0 : String(typeof v === "object" && "text" in v ? v.text : v).length;
+      }),
+    );
+    const width = ws.getColumn(1).width ?? 26;
+    const lines = Math.max(1, Math.ceil(longest / width));
+    if (!row.height || row.height < lines * 18) row.height = Math.min(140, Math.max(20, lines * 18));
+  });
+
 
   const buf = await wb.xlsx.writeBuffer();
   return new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });

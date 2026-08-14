@@ -413,6 +413,30 @@ export async function buildExplorationXlsx(opts: { result: AnalysisResult; code:
   ws.getCell(foot.number, 1).font = { bold: true, color: { argb: `FF${SKY_DEEP}` } };
   center(foot.number);
 
+  /* Auto-fit column widths from the longest unmerged cell in each column, then auto-size row heights. */
+  for (let c = 1; c <= 4; c++) {
+    let widest = 14;
+    ws.eachRow((row) => {
+      const value = row.getCell(c).value;
+      const text =
+        value == null ? "" : typeof value === "object" && "text" in value ? String(value.text) : String(value);
+      if (text.length && text.length < 220) widest = Math.max(widest, Math.min(46, text.length + 4));
+    });
+    ws.getColumn(c).width = widest;
+  }
+  ws.eachRow((row) => {
+    const longest = Math.max(
+      ...[1, 2, 3, 4].map((c) => {
+        const v = row.getCell(c).value;
+        return v == null ? 0 : String(typeof v === "object" && "text" in v ? v.text : v).length;
+      }),
+    );
+    const width = ws.getColumn(1).width ?? 26;
+    const lines = Math.max(1, Math.ceil(longest / width));
+    if (!row.height || row.height < lines * 18) row.height = Math.min(140, Math.max(20, lines * 18));
+  });
+
+
   const buf = await wb.xlsx.writeBuffer();
   return new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
 }

@@ -24,6 +24,7 @@ import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedStatsRouteImport } from './routes/_authenticated/stats'
 import { Route as AuthenticatedExplorationIdRouteImport } from './routes/_authenticated/exploration.$id'
 import { Route as AuthenticatedExploreToolRouteImport } from './routes/_authenticated/explore.$tool'
+import { Route as AuthenticatedMapIdRouteImport } from './routes/_authenticated/map.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -101,6 +102,11 @@ const AuthenticatedExploreToolRoute =
     path: '/explore/$tool',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedMapIdRoute = AuthenticatedMapIdRouteImport.update({
+  id: '/map/$id',
+  path: '/map/$id',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -117,6 +123,7 @@ export interface FileRoutesByFullPath {
   '/stats': typeof AuthenticatedStatsRoute
   '/exploration/$id': typeof AuthenticatedExplorationIdRoute
   '/explore/$tool': typeof AuthenticatedExploreToolRoute
+  '/map/$id': typeof AuthenticatedMapIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -133,6 +140,7 @@ export interface FileRoutesByTo {
   '/stats': typeof AuthenticatedStatsRoute
   '/exploration/$id': typeof AuthenticatedExplorationIdRoute
   '/explore/$tool': typeof AuthenticatedExploreToolRoute
+  '/map/$id': typeof AuthenticatedMapIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -151,6 +159,7 @@ export interface FileRoutesById {
   '/_authenticated/stats': typeof AuthenticatedStatsRoute
   '/_authenticated/exploration/$id': typeof AuthenticatedExplorationIdRoute
   '/_authenticated/explore/$tool': typeof AuthenticatedExploreToolRoute
+  '/_authenticated/map/$id': typeof AuthenticatedMapIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -169,6 +178,7 @@ export interface FileRouteTypes {
     | '/stats'
     | '/exploration/$id'
     | '/explore/$tool'
+    | '/map/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -185,6 +195,7 @@ export interface FileRouteTypes {
     | '/stats'
     | '/exploration/$id'
     | '/explore/$tool'
+    | '/map/$id'
   id:
     | '__root__'
     | '/'
@@ -202,6 +213,7 @@ export interface FileRouteTypes {
     | '/_authenticated/stats'
     | '/_authenticated/exploration/$id'
     | '/_authenticated/explore/$tool'
+    | '/_authenticated/map/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -323,6 +335,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedExploreToolRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/map/$id': {
+      id: '/_authenticated/map/$id'
+      path: '/map/$id'
+      fullPath: '/map/$id'
+      preLoaderRoute: typeof AuthenticatedMapIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
@@ -333,6 +352,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedStatsRoute: typeof AuthenticatedStatsRoute
   AuthenticatedExplorationIdRoute: typeof AuthenticatedExplorationIdRoute
   AuthenticatedExploreToolRoute: typeof AuthenticatedExploreToolRoute
+  AuthenticatedMapIdRoute: typeof AuthenticatedMapIdRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -342,6 +362,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedStatsRoute: AuthenticatedStatsRoute,
   AuthenticatedExplorationIdRoute: AuthenticatedExplorationIdRoute,
   AuthenticatedExploreToolRoute: AuthenticatedExploreToolRoute,
+  AuthenticatedMapIdRoute: AuthenticatedMapIdRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

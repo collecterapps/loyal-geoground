@@ -15,7 +15,7 @@ import type { AnalysisResult } from "@/lib/geo/types";
 import { toast } from "sonner";
 import { Save, ExternalLink } from "lucide-react";
 
-type Search = { lat?: number; lon?: number; r?: number };
+type Search = { lat?: number | undefined; lon?: number | undefined; r?: number | undefined };
 
 export const Route = createFileRoute("/_authenticated/map/$id")({
   validateSearch: (s: Record<string, unknown>): Search => ({

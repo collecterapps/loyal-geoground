@@ -1,5 +1,24 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Droplets, Gem, Flame, Landmark, Satellite, Radar, Thermometer, Waves } from "lucide-react";
+import {
+  Droplets,
+  Gem,
+  Flame,
+  Landmark,
+  Satellite,
+  Radar,
+  Thermometer,
+  Waves,
+  Map,
+  LayoutList,
+  FileDown,
+  Database,
+  RefreshCw,
+  Brain,
+  Languages,
+  Smartphone,
+  ShieldCheck,
+} from "lucide-react";
+
 import { AppShell } from "@/components/layout/AppShell";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";

@@ -231,6 +231,38 @@ function Index() {
           </div>
         ))}
       </section>
+
+      <section className="mt-10">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-xl font-extrabold">{ar ? "الميزات والوظائف" : "Features & capabilities"}</h2>
+          <p className="text-xs text-muted-foreground">
+            {ar ? "كل ما تحتاجه لعملية مسح واستكشاف متكاملة" : "Everything you need for a complete survey workflow"}
+          </p>
+        </div>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {features.map((f) => (
+            <Card key={f.en} className="h-full transition-all hover:-translate-y-0.5 hover:shadow-float">
+              <CardContent className="p-5">
+                <div className="flex items-start gap-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                    <f.icon className="size-5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm font-bold">{ar ? f.ar : f.en}</h3>
+                      <Badge variant="secondary" className="ms-auto shrink-0 text-[10px]">
+                        {t(f.badge)}
+                      </Badge>
+                    </div>
+                    <p className="mt-1.5 text-xs leading-6 text-muted-foreground">{ar ? f.descAr : f.descEn}</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </section>
+
     </AppShell>
   );
 }

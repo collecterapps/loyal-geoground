@@ -269,6 +269,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Link>
           ))}
         </nav>
+        {socialLinks.length ? (
+          <div className="mx-auto mt-4 flex max-w-3xl flex-wrap items-center justify-center gap-2">
+            <span className="text-[11px] font-semibold text-foreground">{t("followUs")}:</span>
+            {socialLinks.map((s) => (
+              <a
+                key={s.id}
+                href={s.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-full border border-border bg-card px-3 py-1 text-[11px] font-medium transition-colors hover:border-primary hover:text-primary"
+              >
+                {s.label || s.platform}
+              </a>
+            ))}
+          </div>
+        ) : null}
+
         <p className="mt-3">
           © 2026 {t("developer")} — {t("appName")}
         </p>

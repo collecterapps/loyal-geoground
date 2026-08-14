@@ -394,6 +394,13 @@ export async function buildExplorationXlsx(opts: { result: AnalysisResult; code:
   }
   ws.addRow([]);
 
+  section("كتالوج طبقات الخريطة المستخدمة");
+  dataRow(["الطبقة", "المزوّد", "الوصف", "الاستخدام في التحليل"], true);
+  for (const l of MAP_LAYERS) dataRow([l.ar, l.provider, l.descAr, l.useAr]);
+  dataRow([LABELS_LAYER.ar, LABELS_LAYER.provider, LABELS_LAYER.descAr, "طبقة مرجعية فوق الطبقة الأساسية"]);
+  ws.addRow([]);
+
+
   section("مصادر البيانات وسجل الأحداث");
   dataRow(["المصدر", "الحالة", "التفاصيل", "—"], true);
   for (const s of result.sources) dataRow([s.name, s.status === "ok" ? "متاح" : "غير متاح", (s.detail ?? "—").slice(0, 180), "—"]);

@@ -11,6 +11,8 @@ import { toast } from "sonner";
 import { useI18n, useT } from "@/lib/i18n";
 import { LogoMark } from "@/components/brand/Logo";
 import { AuthProgress, idleProgress, type AuthProgressState } from "@/components/auth/AuthProgress";
+import { ArrowLeft, ArrowRight } from "lucide-react";
+
 
 export const Route = createFileRoute("/auth")({
   head: () => ({

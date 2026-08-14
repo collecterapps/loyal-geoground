@@ -17,7 +17,9 @@ import {
 } from "docx";
 import type { AnalysisResult } from "@/lib/geo/types";
 import { mapImageFn } from "@/lib/geo.functions";
+import { MAP_LAYERS, LABELS_LAYER } from "@/lib/map-layers";
 import logoUrl from "@/assets/logo.png";
+
 
 export const APP_URL = "https://loyal-geoground.lovable.app";
 export const APP_NAME = "Loyal GeoGround";

@@ -250,7 +250,10 @@ export async function buildExplorationDocx(opts: { result: AnalysisResult; code:
           new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, alignment: AlignmentType.CENTER, rows: targetRows }),
           h("التوصيات الفنية"),
           ...result.recommendationsAr.map((r) => p(`• ${r}`)),
+          h("كتالوج طبقات الخريطة المستخدمة"),
+          new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, alignment: AlignmentType.CENTER, rows: layerRows }),
           h("مصادر البيانات"),
+
           ...result.sources.map((s) => p(`• ${s.name} — ${s.status === "ok" ? "متاح" : "غير متاح"}${s.detail ? ` (${s.detail})` : ""}`)),
           ...(eventRows.length
             ? [h("سجل أحداث المعالجة"), new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, alignment: AlignmentType.CENTER, rows: eventRows })]

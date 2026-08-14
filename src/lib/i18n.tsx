@@ -161,7 +161,33 @@ export const dict: Dict = {
   close: { ar: "إغلاق", en: "Close" },
   mapLayers: { ar: "طبقات الخريطة", en: "Map layers" },
   legend: { ar: "الأسطورة", en: "Legend" },
+
+  backToHome: { ar: "العودة إلى الرئيسية", en: "Back to home" },
+  socialLinks: { ar: "روابط وسائل التواصل", en: "Social links" },
+  addLink: { ar: "إضافة رابط", en: "Add link" },
+  platform: { ar: "المنصة", en: "Platform" },
+  label: { ar: "التسمية", en: "Label" },
+  url: { ar: "الرابط", en: "URL" },
+  order: { ar: "الترتيب", en: "Order" },
+  enabled: { ar: "مُفعّل", en: "Enabled" },
+  noLinks: { ar: "لم تتم إضافة أي روابط بعد", en: "No links added yet" },
+  followUs: { ar: "تابعنا", en: "Follow us" },
+  mapType: { ar: "نوع الخريطة", en: "Map type" },
+  placeLabels: { ar: "أسماء الأماكن والحدود", en: "Place names & boundaries" },
+  dragMarker: { ar: "اسحب المؤشر أو انقر على الخريطة لتغيير الموقع", en: "Drag the marker or click the map to move the location" },
+  openFullMap: { ar: "فتح صفحة الخريطة", en: "Open map page" },
+  layerCatalog: { ar: "كتالوج طبقات الخريطة", en: "Map layer catalogue" },
+  features: { ar: "الميزات والوظائف", en: "Features & capabilities" },
+  featuresLead: {
+    ar: "مجموعة متكاملة من أدوات المسح الفضائي والتحليل الجيومكاني داخل منصة واحدة.",
+    en: "A complete suite of satellite survey and geospatial analysis tools in one platform.",
+  },
+  badgeLive: { ar: "مباشر", en: "Live" },
+  badgeNew: { ar: "جديد", en: "New" },
+  badgePro: { ar: "احترافي", en: "Pro" },
+  badgeFree: { ar: "مجاني", en: "Free" },
 };
+
 
 
 export function useT() {

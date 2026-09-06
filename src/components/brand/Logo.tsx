@@ -1,4 +1,4 @@
-import logoUrl from "@/assets/logo.png";
+import logoUrl from "@/assets/logo.webp";
 import { cn } from "@/lib/utils";
 
 export const LOGO_URL = logoUrl;

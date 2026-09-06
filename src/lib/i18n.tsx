@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { DirectionProvider } from "@radix-ui/react-direction";
 
 export type Lang = "ar" | "en";
 
@@ -44,6 +45,7 @@ export const dict: Dict = {
   dashboard: { ar: "لوحة التحكم", en: "Dashboard" },
   tools: { ar: "أدوات الاستكشاف", en: "Exploration tools" },
   search: { ar: "بحث", en: "Search" },
+  menu: { ar: "القائمة", en: "Menu" },
   share: { ar: "مشاركة", en: "Share" },
   notifications: { ar: "الإشعارات", en: "Notifications" },
   noNotifications: { ar: "لا توجد إشعارات", en: "No notifications" },
@@ -224,7 +226,11 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     [lang, dir, setLang],
   );
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={value}>
+      <DirectionProvider dir={dir}>{children}</DirectionProvider>
+    </Ctx.Provider>
+  );
 }
 
 export function useI18n() {

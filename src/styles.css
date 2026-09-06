@@ -207,3 +207,10 @@
   right: auto;
   left: 0;
 }
+
+/* Labels and form text always follow the reading direction */
+label,
+.form-label {
+  display: block;
+  text-align: start;
+}

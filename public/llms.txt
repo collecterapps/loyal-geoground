@@ -3,18 +3,38 @@
 > منصة مسح واستكشاف عبر الأقمار الصناعية: المياه الجوفية، المعادن، موارد الطاقة، والمدن والمباني المدفونة.
 > Satellite survey & subsurface exploration platform: groundwater, minerals, energy resources and buried structures.
 
-Site: https://loyal-geoground.lovable.app
-Owner: Eng. Kanaan Al-Salehy © 2026
+- Site: <https://loyal-geoground.lovable.app>
+- Owner: Eng. Kanaan Al-Salehy (المهندس كنعان الصالحي) © 2026
+- Part of: Loyal Suite / Smart System
 
-## Tools
-- /explore/groundwater — Groundwater: TWI, lineaments, drainage, recharge, NDWI/NDMI.
-- /explore/minerals — Minerals: iron-oxide (B04/B02), ferrous (B11/B08), clay (B11/B12), roughness.
-- /explore/energy — Energy: basin flatness, closure, deep faults, surface brightness anomalies.
-- /explore/archaeology — Buried cities: micro-relief, thermal contrast, geometric anomalies.
+## Exploration tools
+
+- [Groundwater](https://loyal-geoground.lovable.app/explore/groundwater): TWI, lineaments, drainage networks, recharge, NDWI/NDMI.
+- [Minerals](https://loyal-geoground.lovable.app/explore/minerals): iron-oxide (B04/B02), ferrous (B11/B08), clay (B11/B12), surface roughness.
+- [Energy](https://loyal-geoground.lovable.app/explore/energy): basin flatness, structural closure, deep faults, brightness anomalies.
+- [Buried cities](https://loyal-geoground.lovable.app/explore/archaeology): micro-relief, thermal contrast, geometric anomalies.
+
+## Pages
+
+- [Home](https://loyal-geoground.lovable.app/)
+- [About](https://loyal-geoground.lovable.app/about)
+- [Support](https://loyal-geoground.lovable.app/support)
+- [Contact](https://loyal-geoground.lovable.app/contact)
+- [Privacy policy](https://loyal-geoground.lovable.app/privacy)
+- [Terms](https://loyal-geoground.lovable.app/terms)
+- [Sign in](https://loyal-geoground.lovable.app/auth)
 
 ## Data sources
+
 Copernicus Sentinel-2 L2A, Landsat, Copernicus DEM / SRTM / ASTER GDEM, ERA5-Land reanalysis,
 NASA POWER, NASA GIBS (VIIRS true colour, MODIS land surface temperature), Esri World Imagery.
 
 ## Reports
-Every exploration can be exported as DOCX and XLSX with maps, indicators, targets and recommendations.
+
+Every exploration can be exported as DOCX and XLSX with maps, layer catalogue, indicators,
+targets and recommendations.
+
+## Keywords
+
+Loyal GeoGround, Loyal Suite, Smart System, كنعان الصالحي, Kanaan Al-Salehy, سما كنعان, احمد كنعان,
+استكشاف المياه الجوفية, استكشاف المعادن, موارد الطاقة, المدن المدفونة, الاستشعار عن بعد.

@@ -1,4 +1,5 @@
-Loyal GeoGround, استكشاف المياه الجوفية, استكشاف المعادن, موارد الطاقة, المدن المدفونة, المسح عبر الأقمار الصناعية,
+Loyal GeoGround, Loyal Suite, Smart System, نظام سمارت, كنعان الصالحي, المهندس كنعان الصالحي, Kanaan Al-Salehy,
+سما كنعان, احمد كنعان, استكشاف المياه الجوفية, استكشاف المعادن, موارد الطاقة, المدن المدفونة, المسح عبر الأقمار الصناعية,
 الاستشعار عن بعد, Sentinel-2, Landsat, نموذج الارتفاع الرقمي, DEM, SAR, GPR, رادار اختراق الأرض, أكاسيد الحديد,
 النسب الطيفية, مؤشر الرطوبة الطبوغرافي, TWI, NDWI, NDVI, الصدوع والكسور, حفر الآبار, اليمن, تعز, لحج,
 groundwater exploration, mineral exploration, oil and gas exploration, buried cities detection, remote sensing,

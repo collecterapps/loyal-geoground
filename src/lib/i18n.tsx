@@ -45,6 +45,7 @@ export const dict: Dict = {
   dashboard: { ar: "لوحة التحكم", en: "Dashboard" },
   tools: { ar: "أدوات الاستكشاف", en: "Exploration tools" },
   search: { ar: "بحث", en: "Search" },
+  menu: { ar: "القائمة", en: "Menu" },
   share: { ar: "مشاركة", en: "Share" },
   notifications: { ar: "الإشعارات", en: "Notifications" },
   noNotifications: { ar: "لا توجد إشعارات", en: "No notifications" },

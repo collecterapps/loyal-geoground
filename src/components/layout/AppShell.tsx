@@ -90,7 +90,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:px-5">
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="menu">
+              <Button variant="ghost" size="icon" aria-label={t("menu")}>
                 <Menu className="size-5" />
               </Button>
             </SheetTrigger>
@@ -221,7 +221,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span className="text-[10px] font-bold">{lang === "ar" ? "EN" : "ع"}</span>
             </Button>
             <Link to={user ? "/account" : "/auth"} aria-label={t("account")}>
-              <Button variant="ghost" size="icon">
+              <Button variant="ghost" size="icon" aria-label={t("account")}>
                 <UserRound className="size-5" />
               </Button>
             </Link>

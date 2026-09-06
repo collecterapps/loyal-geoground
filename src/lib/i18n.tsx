@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { DirectionProvider } from "@radix-ui/react-direction";
 
 export type Lang = "ar" | "en";
 
@@ -224,7 +225,11 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     [lang, dir, setLang],
   );
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={value}>
+      <DirectionProvider dir={dir}>{children}</DirectionProvider>
+    </Ctx.Provider>
+  );
 }
 
 export function useI18n() {

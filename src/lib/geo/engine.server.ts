@@ -542,6 +542,8 @@ function buildTargets(
     if (tool === "groundwater") s = 0.6 * norm(twi, 2, 8) + 0.4 * (1 - norm(slope, 0, 25));
     else if (tool === "minerals") s = 0.6 * norm(slope, 0, 30) + 0.4 * norm(Math.abs(z - terrain.elevationMean), 0, 200);
     else if (tool === "energy") s = 0.7 * (1 - norm(slope, 0, 15)) + 0.3 * norm(terrain.elevationMean - z, 0, 120);
+    else if (tool === "caves") s = 0.5 * norm(Math.abs(z - terrain.elevationMean), 0, 60) + 0.3 * norm(slope, 3, 35) + 0.2 * norm(twi, 1, 6);
+    else if (tool === "leaks") s = 0.55 * norm(twi, 3, 9) + 0.45 * (1 - norm(slope, 0, 10));
     else s = 0.5 * (1 - norm(slope, 0, 8)) + 0.5 * norm(Math.abs(z - terrain.elevationMean), 0, 25);
     return { lat: dem.lats[r]!, lon: dem.lons[c]!, s };
   });

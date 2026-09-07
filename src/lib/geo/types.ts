@@ -1,4 +1,4 @@
-export type ToolType = "groundwater" | "minerals" | "energy" | "archaeology";
+export type ToolType = "groundwater" | "minerals" | "energy" | "archaeology" | "caves" | "leaks";
 
 export type Indicator = {
   key: string;

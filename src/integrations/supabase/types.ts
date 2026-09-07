@@ -325,7 +325,13 @@ export type Database = {
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"
-      tool_type: "groundwater" | "minerals" | "energy" | "archaeology"
+      tool_type:
+        | "groundwater"
+        | "minerals"
+        | "energy"
+        | "archaeology"
+        | "caves"
+        | "leaks"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -454,7 +460,14 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "moderator", "user"],
-      tool_type: ["groundwater", "minerals", "energy", "archaeology"],
+      tool_type: [
+        "groundwater",
+        "minerals",
+        "energy",
+        "archaeology",
+        "caves",
+        "leaks",
+      ],
     },
   },
 } as const

@@ -542,6 +542,8 @@ function buildTargets(
     if (tool === "groundwater") s = 0.6 * norm(twi, 2, 8) + 0.4 * (1 - norm(slope, 0, 25));
     else if (tool === "minerals") s = 0.6 * norm(slope, 0, 30) + 0.4 * norm(Math.abs(z - terrain.elevationMean), 0, 200);
     else if (tool === "energy") s = 0.7 * (1 - norm(slope, 0, 15)) + 0.3 * norm(terrain.elevationMean - z, 0, 120);
+    else if (tool === "caves") s = 0.5 * norm(Math.abs(z - terrain.elevationMean), 0, 60) + 0.3 * norm(slope, 3, 35) + 0.2 * norm(twi, 1, 6);
+    else if (tool === "leaks") s = 0.55 * norm(twi, 3, 9) + 0.45 * (1 - norm(slope, 0, 10));
     else s = 0.5 * (1 - norm(slope, 0, 8)) + 0.5 * norm(Math.abs(z - terrain.elevationMean), 0, 25);
     return { lat: dem.lats[r]!, lon: dem.lons[c]!, s };
   });
@@ -604,6 +606,35 @@ export function score(
     if (spec.available) {
       list.push(ind("brightness", "شذوذ السطوع السطحي (تسرب محتمل)", "Surface brightness anomaly (possible seepage)", spec.brightness ?? 0, norm(spec.brightness ?? 0, 0.08, 0.4), 0.12));
     }
+  } else if (tool === "caves") {
+    list.push(
+      ind("karstDepressions", "انخفاضات كارستية / انهيارات سطحية", "Karst depressions / sinkholes", terrain.depressionIndex, norm(terrain.depressionIndex, -0.05, 0.45), 0.24),
+      ind("lineaments", "كثافة الكسور والفواصل الصخرية", "Fracture & joint density", terrain.lineamentDensity, norm(terrain.lineamentDensity, 0.1, 0.5), 0.22),
+      ind("roughness", "خشونة السطح الصخري", "Rock surface roughness", terrain.roughness, norm(terrain.roughness, 2, 35), 0.16),
+      ind("relief", "التباين الطبوغرافي (جروف وواجهات)", "Relief (cliffs & scarps)", terrain.elevationRange, norm(terrain.elevationRange, 20, 400), 0.14, "m"),
+      ind("aridity", "الجفاف (وضوح الفتحات)", "Aridity (entrance visibility)", climate.aridityIndex, 1 - norm(climate.aridityIndex, 0.02, 0.6), 0.1),
+    );
+    if (spec.available) {
+      list.push(
+        ind("thermalVent", "شذوذ حراري لفتحات التهوية", "Thermal anomaly of cave vents", spec.brightness ?? 0, 1 - norm(spec.brightness ?? 0, 0.08, 0.45), 0.14),
+        ind("ndvi", "غطاء نباتي موضعي فوق التجاويف", "Local vegetation over cavities", spec.ndvi ?? 0, norm(spec.ndvi ?? 0, 0.05, 0.4), 0.1),
+      );
+    }
+  } else if (tool === "leaks") {
+    list.push(
+      ind("wetness", "رطوبة سطحية شاذة (TWI)", "Anomalous surface wetness (TWI)", terrain.twi, norm(terrain.twi, 3, 9), 0.22),
+      ind("flatness", "استواء الأرض (تجمّع التسرب)", "Ground flatness (seepage pooling)", terrain.flatnessRatio, norm(terrain.flatnessRatio, 0.3, 0.95), 0.18),
+      ind("soilMoisture", "رطوبة التربة السطحية", "Surface soil moisture", climate.soilMoistureMean, norm(climate.soilMoistureMean, 0.05, 0.35), 0.2, "m³/m³"),
+      ind("dryness", "شح الأمطار (استبعاد المصدر الطبيعي)", "Low rainfall (natural source excluded)", climate.annualPrecipMm, 1 - norm(climate.annualPrecipMm, 30, 500), 0.14, "mm"),
+      ind("thermalContrast", "التباين الحراري اليومي", "Diurnal thermal contrast", climate.diurnalRangeC, norm(climate.diurnalRangeC, 5, 18), 0.1, "°C"),
+    );
+    if (spec.available) {
+      list.push(
+        ind("ndmi", "مؤشر الرطوبة NDMI", "NDMI moisture index", spec.ndmi ?? 0, norm(spec.ndmi ?? 0, -0.25, 0.35), 0.16),
+        ind("ndwi", "مؤشر المياه NDWI", "NDWI water index", spec.ndwi ?? 0, norm(spec.ndwi ?? 0, -0.45, 0.1), 0.12),
+        ind("greenAnomaly", "اخضرار غير طبيعي فوق المسار", "Abnormal greening over the line", spec.ndvi ?? 0, norm(spec.ndvi ?? 0, 0.1, 0.55), 0.12),
+      );
+    }
   } else {
     list.push(
       ind("microrelief", "التضاريس الدقيقة المنتظمة", "Regular micro-relief", terrain.roughness, norm(terrain.roughness, 0.5, 12), 0.24),
@@ -633,12 +664,16 @@ const TOOL_AR: Record<ToolType, string> = {
   minerals: "المعادن",
   energy: "موارد الطاقة",
   archaeology: "المنشآت المدفونة",
+  caves: "الكهوف والأنفاق",
+  leaks: "التسريبات تحت الأرض",
 };
 const TOOL_EN: Record<ToolType, string> = {
   groundwater: "groundwater",
   minerals: "minerals",
   energy: "energy resources",
   archaeology: "buried structures",
+  caves: "caves & tunnels",
+  leaks: "underground leaks",
 };
 
 function depthEstimate(tool: ToolType, terrain: TerrainMetrics, climate: ClimateMetrics): [number, number] {
@@ -648,6 +683,8 @@ function depthEstimate(tool: ToolType, terrain: TerrainMetrics, climate: Climate
   }
   if (tool === "minerals") return [0, Math.round(30 + terrain.roughness * 2)];
   if (tool === "energy") return [Math.round(800 + terrain.elevationRange * 2), Math.round(2200 + terrain.elevationRange * 4)];
+  if (tool === "caves") return [Math.round(3 + terrain.roughness * 0.5), Math.round(20 + terrain.roughness * 2.5)];
+  if (tool === "leaks") return [1, Math.round(2 + terrain.slopeMeanDeg * 0.3 + 4)];
   return [1, Math.round(3 + terrain.roughness)];
 }
 
@@ -817,6 +854,28 @@ export async function runSurvey(params: {
   } else if (tool === "energy") {
     recAr.push(`تنفيذ مسح سيزمي ثنائي الأبعاد عبر محور الحوض المحدد.`, `النطاق المستهدف للخزان بين ${dMin} و ${dMax} متراً.`);
     recEn.push(`Acquire a 2D seismic line across the identified basin axis.`, `Target reservoir window between ${dMin} and ${dMax} m.`);
+  } else if (tool === "caves") {
+    recAr.push(
+      `تنفيذ مسح ميكروجرافيتي (Microgravity) ورادار GPR بتردد 100–250 ميجاهرتز فوق النقاط المرشحة لتأكيد التجاويف.`,
+      `العمق المتوقع لسقف التجويف بين ${dMin} و ${dMax} متراً تحت السطح.`,
+      `فحص الصور الحرارية قبل الشروق للكشف عن فتحات التهوية الباردة/الدافئة.`,
+    );
+    recEn.push(
+      `Run microgravity plus 100–250 MHz GPR over the candidate points to confirm cavities.`,
+      `Expected cavity roof depth between ${dMin} and ${dMax} m below surface.`,
+      `Inspect pre-dawn thermal imagery to spot cool/warm cave vents.`,
+    );
+  } else if (tool === "leaks") {
+    recAr.push(
+      `تنفيذ مسح رادار اختراق الأرض GPR بتردد 400–800 ميجاهرتز على امتداد خط الأنبوب عبر النقاط المرشحة.`,
+      `العمق المرجّح لمصدر التسرب بين ${dMin} و ${dMax} متراً.`,
+      `تأكيد المؤشر بالتصوير الحراري الليلي وأجهزة الاستماع الصوتي (Acoustic correlator).`,
+    );
+    recEn.push(
+      `Run 400–800 MHz GPR along the pipeline through the candidate points.`,
+      `Likely leak-source depth between ${dMin} and ${dMax} m.`,
+      `Confirm with night-time thermal imaging and an acoustic correlator.`,
+    );
   } else {
     recAr.push(`تنفيذ مسح رادار اختراق الأرض GPR بتردد 250–400 ميجاهرتز على النقاط المرشحة.`, `العمق المتوقع للبقايا بين ${dMin} و ${dMax} متراً تحت السطح.`);
     recEn.push(`Run GPR at 250–400 MHz over the candidate points.`, `Expected remains at ${dMin}–${dMax} m below surface.`);

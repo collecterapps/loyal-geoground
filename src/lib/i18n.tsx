@@ -57,6 +57,8 @@ export const dict: Dict = {
   minerals: { ar: "استكشاف المعادن", en: "Mineral exploration" },
   energy: { ar: "استكشاف موارد الطاقة", en: "Energy resources exploration" },
   archaeology: { ar: "المدن والمباني المدفونة", en: "Buried cities & structures" },
+  caves: { ar: "استكشاف الكهوف والأنفاق", en: "Caves & tunnels exploration" },
+  leaks: { ar: "كشف التسريبات تحت الأرض", en: "Underground leak detection" },
   groundwaterDesc: {
     ar: "الصدوع والكسور، شبكات التصريف، مؤشر الرطوبة الطبوغرافي والتباين الحراري.",
     en: "Faults & fractures, drainage networks, topographic wetness and thermal contrast.",
@@ -72,6 +74,14 @@ export const dict: Dict = {
   archaeologyDesc: {
     ar: "الشذوذات الحرارية، الأنماط الهندسية المنتظمة والتضاريس الدقيقة تحت الرمال.",
     en: "Thermal anomalies, regular geometric patterns and micro-relief beneath the sand.",
+  },
+  cavesDesc: {
+    ar: "الانهيارات الكارستية، التجاويف الصخرية، الشذوذ الحراري لفتحات التهوية ومسارات الأنفاق.",
+    en: "Karst collapses, rock cavities, thermal anomalies of vents and tunnel alignments.",
+  },
+  leaksDesc: {
+    ar: "رطوبة سطحية شاذة، تبريد حراري موضعي واخضرار غير طبيعي فوق خطوط الأنابيب.",
+    en: "Anomalous surface moisture, local thermal cooling and abnormal greening over pipelines.",
   },
 
   newExploration: { ar: "عملية استكشاف جديدة", en: "New exploration" },

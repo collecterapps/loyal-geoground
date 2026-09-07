@@ -18,7 +18,7 @@ import { Loader2, MapPin, Search } from "lucide-react";
 
 type GeoPlace = { name: string; country?: string; admin1?: string; latitude: number; longitude: number };
 
-const TOOLS = ["groundwater", "minerals", "energy", "archaeology"] as const;
+const TOOLS = ["groundwater", "minerals", "energy", "archaeology", "caves", "leaks"] as const;
 
 
 export const Route = createFileRoute("/_authenticated/explore/$tool")({

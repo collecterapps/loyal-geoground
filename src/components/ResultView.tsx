@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { MapPicker } from "@/components/map/MapPicker";
 import { useI18n, useT } from "@/lib/i18n";
 import type { AnalysisResult } from "@/lib/geo/types";
-import { Sparkles, Layers, Target, Database, ListChecks, Gauge } from "lucide-react";
+import { Sparkles, Layers, Target, Database, ListChecks, Gauge, Globe2 } from "lucide-react";
 
 export function ResultView({ result, code }: { result: AnalysisResult; code?: string }) {
   const t = useT();
@@ -66,6 +66,15 @@ export function ResultView({ result, code }: { result: AnalysisResult; code?: st
                     {t("depth")}: {z.depthMinM}–{z.depthMaxM} m
                   </p>
                 ) : null}
+                <a
+                  href={`https://earth.google.com/web/search/${z.latitude.toFixed(6)},${z.longitude.toFixed(6)}/@${z.latitude.toFixed(6)},${z.longitude.toFixed(6)},1000a,2000d,35y,0h,0t,0r`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-2 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-accent"
+                >
+                  <Globe2 className="size-3.5" />
+                  {ar ? "فتح في Google Earth" : "Open in Google Earth"}
+                </a>
               </div>
             ))}
           </div>

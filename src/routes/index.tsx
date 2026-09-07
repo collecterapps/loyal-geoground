@@ -9,6 +9,7 @@ import {
   Thermometer,
   Waves,
   Map,
+  Mountain,
   LayoutList,
   FileDown,
   Database,

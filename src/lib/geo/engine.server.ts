@@ -854,6 +854,28 @@ export async function runSurvey(params: {
   } else if (tool === "energy") {
     recAr.push(`تنفيذ مسح سيزمي ثنائي الأبعاد عبر محور الحوض المحدد.`, `النطاق المستهدف للخزان بين ${dMin} و ${dMax} متراً.`);
     recEn.push(`Acquire a 2D seismic line across the identified basin axis.`, `Target reservoir window between ${dMin} and ${dMax} m.`);
+  } else if (tool === "caves") {
+    recAr.push(
+      `تنفيذ مسح ميكروجرافيتي (Microgravity) ورادار GPR بتردد 100–250 ميجاهرتز فوق النقاط المرشحة لتأكيد التجاويف.`,
+      `العمق المتوقع لسقف التجويف بين ${dMin} و ${dMax} متراً تحت السطح.`,
+      `فحص الصور الحرارية قبل الشروق للكشف عن فتحات التهوية الباردة/الدافئة.`,
+    );
+    recEn.push(
+      `Run microgravity plus 100–250 MHz GPR over the candidate points to confirm cavities.`,
+      `Expected cavity roof depth between ${dMin} and ${dMax} m below surface.`,
+      `Inspect pre-dawn thermal imagery to spot cool/warm cave vents.`,
+    );
+  } else if (tool === "leaks") {
+    recAr.push(
+      `تنفيذ مسح رادار اختراق الأرض GPR بتردد 400–800 ميجاهرتز على امتداد خط الأنبوب عبر النقاط المرشحة.`,
+      `العمق المرجّح لمصدر التسرب بين ${dMin} و ${dMax} متراً.`,
+      `تأكيد المؤشر بالتصوير الحراري الليلي وأجهزة الاستماع الصوتي (Acoustic correlator).`,
+    );
+    recEn.push(
+      `Run 400–800 MHz GPR along the pipeline through the candidate points.`,
+      `Likely leak-source depth between ${dMin} and ${dMax} m.`,
+      `Confirm with night-time thermal imaging and an acoustic correlator.`,
+    );
   } else {
     recAr.push(`تنفيذ مسح رادار اختراق الأرض GPR بتردد 250–400 ميجاهرتز على النقاط المرشحة.`, `العمق المتوقع للبقايا بين ${dMin} و ${dMax} متراً تحت السطح.`);
     recEn.push(`Run GPR at 250–400 MHz over the candidate points.`, `Expected remains at ${dMin}–${dMax} m below surface.`);

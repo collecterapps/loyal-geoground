@@ -94,6 +94,8 @@ const tools = [
   { tool: "minerals", icon: Gem },
   { tool: "energy", icon: Flame },
   { tool: "archaeology", icon: Landmark },
+  { tool: "caves", icon: Mountain },
+  { tool: "leaks", icon: Radar },
 ] as const;
 
 const capabilities = [

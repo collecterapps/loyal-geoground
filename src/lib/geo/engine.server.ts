@@ -606,6 +606,35 @@ export function score(
     if (spec.available) {
       list.push(ind("brightness", "شذوذ السطوع السطحي (تسرب محتمل)", "Surface brightness anomaly (possible seepage)", spec.brightness ?? 0, norm(spec.brightness ?? 0, 0.08, 0.4), 0.12));
     }
+  } else if (tool === "caves") {
+    list.push(
+      ind("karstDepressions", "انخفاضات كارستية / انهيارات سطحية", "Karst depressions / sinkholes", terrain.depressionIndex, norm(terrain.depressionIndex, -0.05, 0.45), 0.24),
+      ind("lineaments", "كثافة الكسور والفواصل الصخرية", "Fracture & joint density", terrain.lineamentDensity, norm(terrain.lineamentDensity, 0.1, 0.5), 0.22),
+      ind("roughness", "خشونة السطح الصخري", "Rock surface roughness", terrain.roughness, norm(terrain.roughness, 2, 35), 0.16),
+      ind("relief", "التباين الطبوغرافي (جروف وواجهات)", "Relief (cliffs & scarps)", terrain.elevationRange, norm(terrain.elevationRange, 20, 400), 0.14, "m"),
+      ind("aridity", "الجفاف (وضوح الفتحات)", "Aridity (entrance visibility)", climate.aridityIndex, 1 - norm(climate.aridityIndex, 0.02, 0.6), 0.1),
+    );
+    if (spec.available) {
+      list.push(
+        ind("thermalVent", "شذوذ حراري لفتحات التهوية", "Thermal anomaly of cave vents", spec.brightness ?? 0, 1 - norm(spec.brightness ?? 0, 0.08, 0.45), 0.14),
+        ind("ndvi", "غطاء نباتي موضعي فوق التجاويف", "Local vegetation over cavities", spec.ndvi ?? 0, norm(spec.ndvi ?? 0, 0.05, 0.4), 0.1),
+      );
+    }
+  } else if (tool === "leaks") {
+    list.push(
+      ind("wetness", "رطوبة سطحية شاذة (TWI)", "Anomalous surface wetness (TWI)", terrain.twi, norm(terrain.twi, 3, 9), 0.22),
+      ind("flatness", "استواء الأرض (تجمّع التسرب)", "Ground flatness (seepage pooling)", terrain.flatnessRatio, norm(terrain.flatnessRatio, 0.3, 0.95), 0.18),
+      ind("soilMoisture", "رطوبة التربة السطحية", "Surface soil moisture", climate.soilMoistureMean, norm(climate.soilMoistureMean, 0.05, 0.35), 0.2, "m³/m³"),
+      ind("dryness", "شح الأمطار (استبعاد المصدر الطبيعي)", "Low rainfall (natural source excluded)", climate.annualPrecipMm, 1 - norm(climate.annualPrecipMm, 30, 500), 0.14, "mm"),
+      ind("thermalContrast", "التباين الحراري اليومي", "Diurnal thermal contrast", climate.diurnalRangeC, norm(climate.diurnalRangeC, 5, 18), 0.1, "°C"),
+    );
+    if (spec.available) {
+      list.push(
+        ind("ndmi", "مؤشر الرطوبة NDMI", "NDMI moisture index", spec.ndmi ?? 0, norm(spec.ndmi ?? 0, -0.25, 0.35), 0.16),
+        ind("ndwi", "مؤشر المياه NDWI", "NDWI water index", spec.ndwi ?? 0, norm(spec.ndwi ?? 0, -0.45, 0.1), 0.12),
+        ind("greenAnomaly", "اخضرار غير طبيعي فوق المسار", "Abnormal greening over the line", spec.ndvi ?? 0, norm(spec.ndvi ?? 0, 0.1, 0.55), 0.12),
+      );
+    }
   } else {
     list.push(
       ind("microrelief", "التضاريس الدقيقة المنتظمة", "Regular micro-relief", terrain.roughness, norm(terrain.roughness, 0.5, 12), 0.24),

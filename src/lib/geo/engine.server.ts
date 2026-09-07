@@ -664,12 +664,16 @@ const TOOL_AR: Record<ToolType, string> = {
   minerals: "المعادن",
   energy: "موارد الطاقة",
   archaeology: "المنشآت المدفونة",
+  caves: "الكهوف والأنفاق",
+  leaks: "التسريبات تحت الأرض",
 };
 const TOOL_EN: Record<ToolType, string> = {
   groundwater: "groundwater",
   minerals: "minerals",
   energy: "energy resources",
   archaeology: "buried structures",
+  caves: "caves & tunnels",
+  leaks: "underground leaks",
 };
 
 function depthEstimate(tool: ToolType, terrain: TerrainMetrics, climate: ClimateMetrics): [number, number] {
@@ -679,6 +683,8 @@ function depthEstimate(tool: ToolType, terrain: TerrainMetrics, climate: Climate
   }
   if (tool === "minerals") return [0, Math.round(30 + terrain.roughness * 2)];
   if (tool === "energy") return [Math.round(800 + terrain.elevationRange * 2), Math.round(2200 + terrain.elevationRange * 4)];
+  if (tool === "caves") return [Math.round(3 + terrain.roughness * 0.5), Math.round(20 + terrain.roughness * 2.5)];
+  if (tool === "leaks") return [1, Math.round(2 + terrain.slopeMeanDeg * 0.3 + 4)];
   return [1, Math.round(3 + terrain.roughness)];
 }
 

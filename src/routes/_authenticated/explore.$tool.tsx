@@ -259,12 +259,13 @@ function ExplorePage() {
               lat={lat}
               lon={lon}
               radiusKm={radius}
-              height={300}
+              height={520}
               onPick={(la, lo) => {
                 setLat(la);
                 setLon(lo);
               }}
             />
+
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">

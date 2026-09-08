@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { MapPicker } from "@/components/map/MapPicker";
+import { EarthView } from "@/components/map/EarthView";
 import { useI18n, useT } from "@/lib/i18n";
 import type { AnalysisResult } from "@/lib/geo/types";
 import { Sparkles, Layers, Target, Database, ListChecks, Gauge, Globe2 } from "lucide-react";
@@ -10,6 +12,9 @@ export function ResultView({ result, code }: { result: AnalysisResult; code?: st
   const t = useT();
   const { lang } = useI18n();
   const ar = lang === "ar";
+  const [activeRank, setActiveRank] = useState<number | null>(result.targets[0]?.rank ?? null);
+  const active = result.targets.find((z) => z.rank === activeRank) ?? null;
+
 
   return (
     <div className="space-y-4">
@@ -49,11 +54,16 @@ export function ResultView({ result, code }: { result: AnalysisResult; code?: st
             lon={result.longitude}
             radiusKm={result.radiusKm}
             targets={result.targets}
-            height={320}
+            height={520}
           />
           <div className="grid gap-2 sm:grid-cols-2">
             {result.targets.map((z) => (
-              <div key={z.rank} className="rounded-xl border bg-card/60 p-3 text-sm">
+              <div
+                key={z.rank}
+                className={`rounded-xl border bg-card/60 p-3 text-sm transition-colors ${
+                  active?.rank === z.rank ? "border-primary ring-1 ring-primary/40" : ""
+                }`}
+              >
                 <div className="flex items-center justify-between">
                   <span className="font-semibold">#{z.rank}</span>
                   <Badge>{z.score}%</Badge>
@@ -66,19 +76,27 @@ export function ResultView({ result, code }: { result: AnalysisResult; code?: st
                     {t("depth")}: {z.depthMinM}–{z.depthMaxM} m
                   </p>
                 ) : null}
-                <a
-                  href={`https://earth.google.com/web/search/${z.latitude.toFixed(6)},${z.longitude.toFixed(6)}/@${z.latitude.toFixed(6)},${z.longitude.toFixed(6)},1000a,2000d,35y,0h,0t,0r`}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <button
+                  type="button"
+                  onClick={() => setActiveRank(z.rank)}
                   className="mt-2 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-accent"
                 >
                   <Globe2 className="size-3.5" />
-                  {ar ? "فتح في Google Earth" : "Open in Google Earth"}
-                </a>
+                  {ar ? "عرض في Google Earth" : "View in Google Earth"}
+                </button>
               </div>
             ))}
           </div>
+          {active ? (
+            <EarthView
+              lat={active.latitude}
+              lon={active.longitude}
+              label={`${ar ? "النطاق المرشح" : "Candidate target"} #${active.rank} · ${active.score}%`}
+              height={420}
+            />
+          ) : null}
         </CardContent>
+
       </Card>
 
       <Card>

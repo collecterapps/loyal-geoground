@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { MapPicker } from "@/components/map/MapPicker";
+import { EarthView } from "@/components/map/EarthView";
 import { useI18n, useT } from "@/lib/i18n";
 import type { AnalysisResult } from "@/lib/geo/types";
 import { Sparkles, Layers, Target, Database, ListChecks, Gauge, Globe2 } from "lucide-react";
@@ -10,6 +12,9 @@ export function ResultView({ result, code }: { result: AnalysisResult; code?: st
   const t = useT();
   const { lang } = useI18n();
   const ar = lang === "ar";
+  const [activeRank, setActiveRank] = useState<number | null>(result.targets[0]?.rank ?? null);
+  const active = result.targets.find((z) => z.rank === activeRank) ?? null;
+
 
   return (
     <div className="space-y-4">

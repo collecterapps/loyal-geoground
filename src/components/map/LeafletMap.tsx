@@ -200,7 +200,7 @@ export default function LeafletMap({
       </div>
 
       {showTools ? (
-        <div className="pointer-events-none absolute start-2 top-2 z-[500] flex max-w-[85%] flex-col gap-2">
+        <div className="pointer-events-none absolute inset-y-2 start-2 z-[500] flex max-w-[85%] flex-col gap-2 overflow-y-auto pe-1">
           <div className="flex flex-wrap gap-1.5">
             <button type="button" className={btn} onClick={() => setOpenLayers((v) => !v)}>
               <Layers className="me-1 inline size-3.5" />
@@ -217,7 +217,7 @@ export default function LeafletMap({
           </div>
 
           {openLayers ? (
-            <div className="pointer-events-auto w-72 rounded-xl border border-white/50 bg-white/95 p-3 text-[11px] shadow-lg backdrop-blur">
+            <div className="pointer-events-auto w-72 shrink-0 rounded-xl border border-white/50 bg-white/95 p-3 text-[11px] shadow-lg backdrop-blur">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <p className="font-bold text-slate-800">{ar ? "طبقات الخريطة" : "Map layers"}</p>
                 <button
@@ -256,7 +256,7 @@ export default function LeafletMap({
           ) : null}
 
           {openLegend ? (
-            <div className="pointer-events-auto w-72 rounded-xl border border-white/50 bg-white/95 p-3 text-[11px] leading-5 shadow-lg backdrop-blur">
+            <div className="pointer-events-auto w-72 shrink-0 rounded-xl border border-white/50 bg-white/95 p-3 text-[11px] leading-5 shadow-lg backdrop-blur">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <p className="font-bold text-slate-800">{ar ? "أسطورة الخريطة وعتبات الثقة" : "Legend & confidence thresholds"}</p>
                 <button

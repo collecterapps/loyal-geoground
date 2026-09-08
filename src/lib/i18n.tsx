@@ -198,7 +198,26 @@ export const dict: Dict = {
   badgeNew: { ar: "جديد", en: "New" },
   badgePro: { ar: "احترافي", en: "Pro" },
   badgeFree: { ar: "مجاني", en: "Free" },
+
+  profileInfo: { ar: "بيانات الملف الشخصي", en: "Profile details" },
+  username: { ar: "اسم المستخدم", en: "Username" },
+  phone: { ar: "رقم الموبايل", en: "Mobile number" },
+  organization: { ar: "جهة العمل", en: "Organization" },
+  profilePhoto: { ar: "صورة الحساب", en: "Profile photo" },
+  uploadPhoto: { ar: "رفع من الجهاز", en: "Upload from device" },
+  takePhoto: { ar: "التقاط بالكاميرا", en: "Take a photo" },
+  removePhoto: { ar: "إزالة الصورة", en: "Remove photo" },
+  changePassword: { ar: "تغيير كلمة المرور", en: "Change password" },
+  updatePassword: { ar: "تحديث كلمة المرور", en: "Update password" },
+  passwordUpdated: { ar: "تم تحديث كلمة المرور بنجاح", en: "Password updated successfully" },
+  passwordMismatch: { ar: "كلمتا المرور غير متطابقتين", en: "Passwords do not match" },
+  passwordTooShort: { ar: "كلمة المرور يجب ألا تقل عن 8 أحرف", en: "Password must be at least 8 characters" },
+  profileSaved: { ar: "تم حفظ بيانات الحساب", en: "Profile saved" },
+  photoUpdated: { ar: "تم تحديث صورة الحساب", en: "Profile photo updated" },
+  saving: { ar: "جارٍ الحفظ...", en: "Saving..." },
+  roles: { ar: "الصلاحيات", en: "Roles" },
 };
+
 
 
 

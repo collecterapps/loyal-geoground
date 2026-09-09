@@ -386,6 +386,8 @@ export async function fetchClimate(lat: number, lon: number): Promise<ClimateMet
 export type SpectralMetrics = {
   available: boolean;
   detail?: string | undefined;
+  source?: string | undefined;
+  sceneDate?: string | undefined;
   ndvi?: number | undefined;
   ndwi?: number | undefined;
   ndmi?: number | undefined;

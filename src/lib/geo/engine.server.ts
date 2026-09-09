@@ -386,6 +386,8 @@ export async function fetchClimate(lat: number, lon: number): Promise<ClimateMet
 export type SpectralMetrics = {
   available: boolean;
   detail?: string | undefined;
+  source?: string | undefined;
+  sceneDate?: string | undefined;
   ndvi?: number | undefined;
   ndwi?: number | undefined;
   ndmi?: number | undefined;
@@ -506,11 +508,131 @@ export async function fetchSpectral(
       clay: g(5),
       brightness: g(6),
       sceneCount: r.data.length,
+      source: `Sentinel Hub — ${auth.host}`,
     };
   } catch (e) {
     return { available: false, detail: (e as Error).message.slice(0, 160) };
   }
 }
+
+/* --- Key-free Sentinel-2 L2A processing (Microsoft Planetary Computer) --- */
+
+const OPEN_EXPRESSIONS: { key: keyof SpectralMetrics; expr: string }[] = [
+  { key: "ndvi", expr: "(B08-B04)/(B08+B04+0.000001)" },
+  { key: "ndwi", expr: "(B03-B08)/(B03+B08+0.000001)" },
+  { key: "ndmi", expr: "(B08-B11)/(B08+B11+0.000001)" },
+  { key: "ironOxide", expr: "B04/(B02+0.000001)" },
+  { key: "ferrous", expr: "B11/(B08+0.000001)" },
+  { key: "clay", expr: "B11/(B12+0.000001)" },
+  { key: "brightness", expr: "(B02+B03+B04)/3" },
+];
+
+/**
+ * Fallback spectral engine that needs no API key at all: searches the public
+ * Planetary Computer STAC for the freshest low-cloud Sentinel-2 L2A scene and
+ * computes band-ratio statistics through its open raster statistics endpoint.
+ */
+export async function fetchSpectralOpen(lat: number, lon: number, radiusKm: number): Promise<SpectralMetrics> {
+  const dLat = radiusKm / 111;
+  const dLon = radiusKm / (111 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
+  const bbox = [lon - dLon, lat - dLat, lon + dLon, lat + dLat];
+  const poly = {
+    type: "Feature",
+    properties: {},
+    geometry: {
+      type: "Polygon",
+      coordinates: [
+        [
+          [bbox[0], bbox[1]],
+          [bbox[2], bbox[1]],
+          [bbox[2], bbox[3]],
+          [bbox[0], bbox[3]],
+          [bbox[0], bbox[1]],
+        ],
+      ],
+    },
+  };
+
+  try {
+    const search = await withRetry("Planetary Computer STAC", () =>
+      jsonFetch<{ features: { id: string; properties: Record<string, unknown> }[] }>(
+        "https://planetarycomputer.microsoft.com/api/stac/v1/search",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            collections: ["sentinel-2-l2a"],
+            bbox,
+            limit: 1,
+            query: { "eo:cloud_cover": { lt: 25 } },
+            sortby: [{ field: "properties.datetime", direction: "desc" }],
+          }),
+        },
+        40000,
+      ),
+    );
+
+    const item = search.features?.[0];
+    if (!item) return { available: false, detail: "no low-cloud Sentinel-2 scene found (open catalogue)" };
+
+    const params = new URLSearchParams({ collection: "sentinel-2-l2a", item: item.id, asset_as_band: "true", max_size: "80" });
+    for (const e of OPEN_EXPRESSIONS) params.append("expression", e.expr);
+
+    const stats = await withRetry("Planetary Computer statistics", () =>
+      jsonFetch<{ properties: { statistics: Record<string, { mean: number }> } }>(
+        `https://planetarycomputer.microsoft.com/api/data/v1/item/statistics?${params.toString()}`,
+        { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(poly) },
+        60000,
+      ),
+    );
+
+    const s = stats.properties?.statistics ?? {};
+    const pick = (expr: string) => {
+      const key = Object.keys(s).find((k) => k.replace(/\s/g, "") === expr.replace(/\s/g, ""));
+      const mean = key ? s[key]?.mean : undefined;
+      return typeof mean === "number" && Number.isFinite(mean) ? round(mean, 4) : undefined;
+    };
+
+    const out: SpectralMetrics = {
+      available: false,
+      source: "Sentinel-2 L2A — Microsoft Planetary Computer (keyless)",
+      sceneDate: String(item.properties?.["datetime"] ?? "").slice(0, 10),
+      sceneCount: 1,
+    };
+    for (const e of OPEN_EXPRESSIONS) {
+      const v = pick(e.expr);
+      if (v != null) (out as Record<string, unknown>)[e.key as string] = v;
+    }
+    out.available = out.ndvi != null || out.ndwi != null;
+    if (!out.available) out.detail = "open statistics service returned no usable bands";
+    return out;
+  } catch (e) {
+    return { available: false, detail: `open Sentinel-2 pipeline: ${(e as Error).message.slice(0, 150)}` };
+  }
+}
+
+/**
+ * Resilient spectral processing: Sentinel Hub keys when configured & valid,
+ * otherwise the keyless Planetary Computer pipeline, so Sentinel-2 processing
+ * never stalls on a 401 invalid_client.
+ */
+export async function fetchSpectralResilient(
+  lat: number,
+  lon: number,
+  radiusKm: number,
+): Promise<SpectralMetrics & { fallbacks: string[] }> {
+  const fallbacks: string[] = [];
+  try {
+    const hub = await fetchSpectral(lat, lon, radiusKm);
+    if (hub.available) return { ...hub, fallbacks };
+    fallbacks.push(`Sentinel Hub: ${hub.detail ?? "unavailable"}`);
+  } catch (e) {
+    fallbacks.push(`Sentinel Hub: ${(e as Error).message.slice(0, 120)}`);
+  }
+  const open = await fetchSpectralOpen(lat, lon, radiusKm);
+  return { ...open, fallbacks };
+}
+
 
 /* ------------------------------------------------------------------ */
 /* 4. Scoring per tool                                                 */
@@ -705,7 +827,7 @@ export async function runSurvey(params: {
     messageEn: string,
   ) => events.push({ step, status, messageAr, messageEn, at: new Date().toISOString(), ms: Date.now() - t0 });
 
-  for (const s of ["dem", "climate", "spectral", "indices", "targets"]) {
+  for (const s of ["dem", "climate", "spectral", "nearby", "indices", "targets"]) {
     ev(s, "queued", "في قائمة الانتظار", "Queued");
   }
   ev("dem", "running", "جارٍ جلب نموذج الارتفاع الرقمي", "Fetching digital elevation model");

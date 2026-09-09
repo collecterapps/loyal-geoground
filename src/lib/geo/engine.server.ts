@@ -827,7 +827,7 @@ export async function runSurvey(params: {
     messageEn: string,
   ) => events.push({ step, status, messageAr, messageEn, at: new Date().toISOString(), ms: Date.now() - t0 });
 
-  for (const s of ["dem", "climate", "spectral", "indices", "targets"]) {
+  for (const s of ["dem", "climate", "spectral", "nearby", "indices", "targets"]) {
     ev(s, "queued", "في قائمة الانتظار", "Queued");
   }
   ev("dem", "running", "جارٍ جلب نموذج الارتفاع الرقمي", "Fetching digital elevation model");

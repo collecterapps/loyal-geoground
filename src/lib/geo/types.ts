@@ -56,6 +56,8 @@ export type AnalysisResult = {
   recommendationsAr: string[];
   recommendationsEn: string[];
   sources: { name: string; status: "ok" | "unavailable"; detail?: string | undefined }[];
+  nearby?: NearbyFeature[] | undefined;
+  nearbyError?: string | undefined;
   events?:
     | {
         step: string;

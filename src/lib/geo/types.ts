@@ -27,6 +27,20 @@ export type RawBundle = {
   dem: { n: number; spacingM: number };
 };
 
+export type NearbyCategory = "water" | "mining" | "energy" | "heritage" | "caves";
+
+export type NearbyFeature = {
+  category: NearbyCategory;
+  name: string;
+  kindAr: string;
+  kindEn: string;
+  latitude: number;
+  longitude: number;
+  distanceKm: number;
+  inArea: boolean;
+  tags: string;
+};
+
 export type AnalysisResult = {
   tool: ToolType;
   latitude: number;

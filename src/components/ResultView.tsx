@@ -6,7 +6,7 @@ import { MapPicker } from "@/components/map/MapPicker";
 import { EarthView } from "@/components/map/EarthView";
 import { useI18n, useT } from "@/lib/i18n";
 import type { AnalysisResult } from "@/lib/geo/types";
-import { Sparkles, Layers, Target, Database, ListChecks, Gauge, Globe2 } from "lucide-react";
+import { Sparkles, Layers, Target, Database, ListChecks, Gauge, Globe2, MapPin } from "lucide-react";
 
 export function ResultView({ result, code }: { result: AnalysisResult; code?: string }) {
   const t = useT();

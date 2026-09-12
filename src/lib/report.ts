@@ -36,7 +36,18 @@ const toolAr: Record<string, string> = {
   minerals: "استكشاف المعادن",
   energy: "استكشاف موارد الطاقة",
   archaeology: "المدن والمباني المدفونة",
+  caves: "استكشاف الكهوف والأنفاق",
+  leaks: "كشف التسريبات تحت الأرض",
 };
+
+const NEARBY_GROUPS_AR: { key: string; ar: string }[] = [
+  { key: "water", ar: "الآبار والسدود ومصادر المياه" },
+  { key: "mining", ar: "المحاجر والمناجم" },
+  { key: "energy", ar: "منشآت وشركات استغلال موارد الطاقة" },
+  { key: "heritage", ar: "المواقع والمدن الأثرية" },
+  { key: "caves", ar: "الكهوف والأنفاق" },
+];
+
 
 function b64ToBytes(b64: string) {
   const bin = atob(b64);

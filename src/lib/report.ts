@@ -441,6 +441,19 @@ export async function buildExplorationXlsx(opts: { result: AnalysisResult; code:
   }
   ws.addRow([]);
 
+  section("المنشآت والمواقع داخل نطاق الاستكشاف والقريبة منه");
+  dataRow(["الفئة", "الاسم", "النوع / الإحداثيات", "المسافة / الموقع"], true);
+  if ((result.nearby ?? []).length) {
+    for (const g of NEARBY_GROUPS_AR) {
+      for (const f of (result.nearby ?? []).filter((x) => x.category === g.key).slice(0, 30)) {
+        dataRow([g.ar, f.name, `${f.kindAr} — ${f.latitude}, ${f.longitude}`, `${f.distanceKm} كم · ${f.inArea ? "داخل النطاق" : "قريب من الموقع"}`]);
+      }
+    }
+  } else {
+    dataRow(["—", result.nearbyError ? `تعذّر جلب البيانات: ${result.nearbyError}` : "لا توجد منشآت مسجّلة ضمن نطاق البحث", "—", "—"]);
+  }
+  ws.addRow([]);
+
   section("التوصيات الفنية");
   for (const r of result.recommendationsAr) {
     const row = ws.addRow([r]);
@@ -456,6 +469,13 @@ export async function buildExplorationXlsx(opts: { result: AnalysisResult; code:
   for (const l of MAP_LAYERS) dataRow([l.ar, l.provider, l.descAr, l.useAr]);
   dataRow([LABELS_LAYER.ar, LABELS_LAYER.provider, LABELS_LAYER.descAr, "طبقة مرجعية فوق الطبقة الأساسية"]);
   ws.addRow([]);
+
+  section("مفتاح ألوان درجات الإمكانية على الخريطة");
+  dataRow(["الرمز اللوني", "الدلالة", "Meaning", "—"], true);
+  for (const c of CONFIDENCE_THRESHOLDS) dataRow([c.color, c.ar, c.en, "—"]);
+  ws.addRow([]);
+
+
 
 
   section("مصادر البيانات وسجل الأحداث");

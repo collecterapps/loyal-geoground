@@ -17,7 +17,7 @@ import {
 } from "docx";
 import type { AnalysisResult } from "@/lib/geo/types";
 import { mapImageFn } from "@/lib/geo.functions";
-import { MAP_LAYERS, LABELS_LAYER } from "@/lib/map-layers";
+import { MAP_LAYERS, LABELS_LAYER, CONFIDENCE_THRESHOLDS } from "@/lib/map-layers";
 import logoUrl from "@/assets/logo.png";
 
 
@@ -36,7 +36,18 @@ const toolAr: Record<string, string> = {
   minerals: "استكشاف المعادن",
   energy: "استكشاف موارد الطاقة",
   archaeology: "المدن والمباني المدفونة",
+  caves: "استكشاف الكهوف والأنفاق",
+  leaks: "كشف التسريبات تحت الأرض",
 };
+
+const NEARBY_GROUPS_AR: { key: string; ar: string }[] = [
+  { key: "water", ar: "الآبار والسدود ومصادر المياه" },
+  { key: "mining", ar: "المحاجر والمناجم" },
+  { key: "energy", ar: "منشآت وشركات استغلال موارد الطاقة" },
+  { key: "heritage", ar: "المواقع والمدن الأثرية" },
+  { key: "caves", ar: "الكهوف والأنفاق" },
+];
+
 
 function b64ToBytes(b64: string) {
   const bin = atob(b64);
@@ -191,7 +202,43 @@ export async function buildExplorationDocx(opts: { result: AnalysisResult; code:
   ];
 
 
+  const nearbyRows = (result.nearby ?? []).length
+    ? [
+        new TableRow({
+          tableHeader: true,
+          children: [cell("الفئة", true, true), cell("الاسم", true, true), cell("النوع / الإحداثيات", true, true), cell("المسافة / الموقع", true, true)],
+        }),
+        ...NEARBY_GROUPS_AR.flatMap((g) =>
+          (result.nearby ?? [])
+            .filter((f) => f.category === g.key)
+            .slice(0, 20)
+            .map(
+              (f) =>
+                new TableRow({
+                  children: [
+                    cell(g.ar),
+                    cell(f.name),
+                    cell(`${f.kindAr} — ${f.latitude}, ${f.longitude}`),
+                    cell(`${f.distanceKm} كم · ${f.inArea ? "داخل نطاق الاستكشاف" : "قريب من الموقع"}`),
+                  ],
+                }),
+            ),
+        ),
+      ]
+    : [];
+
+  const layerLegendRows = [
+    new TableRow({
+      tableHeader: true,
+      children: [cell("الرمز اللوني", true, true), cell("الدلالة", true, true), cell("Meaning", true, true), cell("—", true, true)],
+    }),
+    ...CONFIDENCE_THRESHOLDS.map(
+      (c) => new TableRow({ children: [cell(c.color), cell(c.ar), cell(c.en), cell("—")] }),
+    ),
+  ];
+
   const doc = new Document({
+
     sections: [
       {
         properties: {},
@@ -248,11 +295,21 @@ export async function buildExplorationDocx(opts: { result: AnalysisResult; code:
           ...result.overlay.map((o) => p(`${o.nameAr}: ${o.value}`)),
           h("النطاقات المرشحة"),
           new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, alignment: AlignmentType.CENTER, rows: targetRows }),
+          ...(nearbyRows.length
+            ? [
+                h("المنشآت والمواقع داخل نطاق الاستكشاف والقريبة منه"),
+                p("يشمل الجدول الآبار والسدود، المحاجر والمناجم، منشآت وشركات الطاقة، المواقع والمدن الأثرية، والكهوف والأنفاق."),
+                new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, alignment: AlignmentType.CENTER, rows: nearbyRows }),
+              ]
+            : [h("المنشآت والمواقع المحيطة"), p(result.nearbyError ? `تعذّر جلب البيانات: ${result.nearbyError}` : "لم تُرصد منشآت أو مواقع مسجّلة ضمن نطاق البحث.")]),
           h("التوصيات الفنية"),
           ...result.recommendationsAr.map((r) => p(`• ${r}`)),
           h("كتالوج طبقات الخريطة المستخدمة"),
           new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, alignment: AlignmentType.CENTER, rows: layerRows }),
+          h("مفتاح ألوان درجات الإمكانية على الخريطة"),
+          new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, alignment: AlignmentType.CENTER, rows: layerLegendRows }),
           h("مصادر البيانات"),
+
 
           ...result.sources.map((s) => p(`• ${s.name} — ${s.status === "ok" ? "متاح" : "غير متاح"}${s.detail ? ` (${s.detail})` : ""}`)),
           ...(eventRows.length
@@ -384,6 +441,19 @@ export async function buildExplorationXlsx(opts: { result: AnalysisResult; code:
   }
   ws.addRow([]);
 
+  section("المنشآت والمواقع داخل نطاق الاستكشاف والقريبة منه");
+  dataRow(["الفئة", "الاسم", "النوع / الإحداثيات", "المسافة / الموقع"], true);
+  if ((result.nearby ?? []).length) {
+    for (const g of NEARBY_GROUPS_AR) {
+      for (const f of (result.nearby ?? []).filter((x) => x.category === g.key).slice(0, 30)) {
+        dataRow([g.ar, f.name, `${f.kindAr} — ${f.latitude}, ${f.longitude}`, `${f.distanceKm} كم · ${f.inArea ? "داخل النطاق" : "قريب من الموقع"}`]);
+      }
+    }
+  } else {
+    dataRow(["—", result.nearbyError ? `تعذّر جلب البيانات: ${result.nearbyError}` : "لا توجد منشآت مسجّلة ضمن نطاق البحث", "—", "—"]);
+  }
+  ws.addRow([]);
+
   section("التوصيات الفنية");
   for (const r of result.recommendationsAr) {
     const row = ws.addRow([r]);
@@ -399,6 +469,13 @@ export async function buildExplorationXlsx(opts: { result: AnalysisResult; code:
   for (const l of MAP_LAYERS) dataRow([l.ar, l.provider, l.descAr, l.useAr]);
   dataRow([LABELS_LAYER.ar, LABELS_LAYER.provider, LABELS_LAYER.descAr, "طبقة مرجعية فوق الطبقة الأساسية"]);
   ws.addRow([]);
+
+  section("مفتاح ألوان درجات الإمكانية على الخريطة");
+  dataRow(["الرمز اللوني", "الدلالة", "Meaning", "—"], true);
+  for (const c of CONFIDENCE_THRESHOLDS) dataRow([c.color, c.ar, c.en, "—"]);
+  ws.addRow([]);
+
+
 
 
   section("مصادر البيانات وسجل الأحداث");

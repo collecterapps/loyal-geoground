@@ -295,11 +295,21 @@ export async function buildExplorationDocx(opts: { result: AnalysisResult; code:
           ...result.overlay.map((o) => p(`${o.nameAr}: ${o.value}`)),
           h("النطاقات المرشحة"),
           new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, alignment: AlignmentType.CENTER, rows: targetRows }),
+          ...(nearbyRows.length
+            ? [
+                h("المنشآت والمواقع داخل نطاق الاستكشاف والقريبة منه"),
+                p("يشمل الجدول الآبار والسدود، المحاجر والمناجم، منشآت وشركات الطاقة، المواقع والمدن الأثرية، والكهوف والأنفاق."),
+                new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, alignment: AlignmentType.CENTER, rows: nearbyRows }),
+              ]
+            : [h("المنشآت والمواقع المحيطة"), p(result.nearbyError ? `تعذّر جلب البيانات: ${result.nearbyError}` : "لم تُرصد منشآت أو مواقع مسجّلة ضمن نطاق البحث.")]),
           h("التوصيات الفنية"),
           ...result.recommendationsAr.map((r) => p(`• ${r}`)),
           h("كتالوج طبقات الخريطة المستخدمة"),
           new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, alignment: AlignmentType.CENTER, rows: layerRows }),
+          h("مفتاح ألوان درجات الإمكانية على الخريطة"),
+          new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, alignment: AlignmentType.CENTER, rows: layerLegendRows }),
           h("مصادر البيانات"),
+
 
           ...result.sources.map((s) => p(`• ${s.name} — ${s.status === "ok" ? "متاح" : "غير متاح"}${s.detail ? ` (${s.detail})` : ""}`)),
           ...(eventRows.length

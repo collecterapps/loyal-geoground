@@ -20,6 +20,9 @@ import {
   Info,
   LifeBuoy,
   Mail,
+  Mountain,
+  Waves,
+
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";

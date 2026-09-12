@@ -184,7 +184,69 @@ export function ResultView({ result, code }: { result: AnalysisResult; code?: st
   );
 }
 
+const NEARBY_GROUPS = [
+  { key: "water", ar: "الآبار والسدود ومصادر المياه", en: "Wells, dams & water sources" },
+  { key: "mining", ar: "المحاجر والمناجم", en: "Quarries & mines" },
+  { key: "energy", ar: "منشآت وشركات الطاقة", en: "Energy facilities & operators" },
+  { key: "heritage", ar: "المواقع والمدن الأثرية", en: "Archaeological sites & cities" },
+  { key: "caves", ar: "الكهوف والأنفاق", en: "Caves & tunnels" },
+] as const;
+
+function NearbyCard({ result, ar }: { result: AnalysisResult; ar: boolean }) {
+  const features = result.nearby ?? [];
+  if (!features.length && !result.nearbyError) return null;
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <MapPin className="size-4 text-primary" />
+          {ar ? "المنشآت والمواقع داخل النطاق والقريبة منه" : "Assets & sites inside and near the area"}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {result.nearbyError ? (
+          <p className="text-sm text-muted-foreground">
+            {ar ? "تعذّر جلب المواقع المحيطة حالياً: " : "Nearby lookup unavailable: "}
+            {result.nearbyError}
+          </p>
+        ) : null}
+        {NEARBY_GROUPS.map((g) => {
+          const list = features.filter((f) => f.category === g.key);
+          if (!list.length) return null;
+          return (
+            <div key={g.key} className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold">{ar ? g.ar : g.en}</p>
+                <Badge variant="secondary">
+                  {list.length} · {list.filter((f) => f.inArea).length} {ar ? "داخل النطاق" : "in area"}
+                </Badge>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {list.slice(0, 12).map((f, i) => (
+                  <div key={`${g.key}-${i}`} className="rounded-xl border bg-card/60 p-2.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate font-medium">{f.name}</span>
+                      <Badge variant={f.inArea ? "default" : "outline"} className="shrink-0">
+                        {f.distanceKm} {ar ? "كم" : "km"}
+                      </Badge>
+                    </div>
+                    <p className="mt-1 text-muted-foreground">{ar ? f.kindAr : f.kindEn}</p>
+                    <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+                      {f.latitude.toFixed(5)}, {f.longitude.toFixed(5)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </CardContent>
+    </Card>
+  );
+}
+
 function Metric({ label, value, tone }: { label: string; value: number; tone: "primary" | "accent" }) {
+
   return (
     <div className="rounded-2xl border bg-card/60 p-4">
       <p className="text-xs font-medium text-muted-foreground">{label}</p>

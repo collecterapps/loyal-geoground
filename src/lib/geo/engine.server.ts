@@ -1051,7 +1051,15 @@ export async function runSurvey(params: {
     recommendationsAr: recAr,
     recommendationsEn: recEn,
     sources,
-    raw: { terrain, climate, spectral: spec, dem: { n: dem.n, spacingM: dem.spacingM } },
+    nearby,
+    nearbyError,
+    raw: {
+      terrain,
+      climate,
+      spectral: { ...spec, fallbacks: specFallbacks.join(" | ") || undefined },
+      dem: { n: dem.n, spacingM: dem.spacingM },
+    },
+
     events,
     generatedAt: new Date().toISOString(),
   };

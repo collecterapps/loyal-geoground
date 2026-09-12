@@ -202,7 +202,43 @@ export async function buildExplorationDocx(opts: { result: AnalysisResult; code:
   ];
 
 
+  const nearbyRows = (result.nearby ?? []).length
+    ? [
+        new TableRow({
+          tableHeader: true,
+          children: [cell("الفئة", true, true), cell("الاسم", true, true), cell("النوع / الإحداثيات", true, true), cell("المسافة / الموقع", true, true)],
+        }),
+        ...NEARBY_GROUPS_AR.flatMap((g) =>
+          (result.nearby ?? [])
+            .filter((f) => f.category === g.key)
+            .slice(0, 20)
+            .map(
+              (f) =>
+                new TableRow({
+                  children: [
+                    cell(g.ar),
+                    cell(f.name),
+                    cell(`${f.kindAr} — ${f.latitude}, ${f.longitude}`),
+                    cell(`${f.distanceKm} كم · ${f.inArea ? "داخل نطاق الاستكشاف" : "قريب من الموقع"}`),
+                  ],
+                }),
+            ),
+        ),
+      ]
+    : [];
+
+  const layerLegendRows = [
+    new TableRow({
+      tableHeader: true,
+      children: [cell("الرمز اللوني", true, true), cell("الدلالة", true, true), cell("Meaning", true, true), cell("—", true, true)],
+    }),
+    ...CONFIDENCE_THRESHOLDS.map(
+      (c) => new TableRow({ children: [cell(c.color), cell(c.ar), cell(c.en), cell("—")] }),
+    ),
+  ];
+
   const doc = new Document({
+
     sections: [
       {
         properties: {},

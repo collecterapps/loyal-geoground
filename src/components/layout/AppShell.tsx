@@ -42,7 +42,10 @@ const toolLinks = [
   { tool: "minerals", key: "minerals", icon: Gem },
   { tool: "energy", key: "energy", icon: Flame },
   { tool: "archaeology", key: "archaeology", icon: Landmark },
+  { tool: "caves", key: "caves", icon: Mountain },
+  { tool: "leaks", key: "leaks", icon: Waves },
 ] as const;
+
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const t = useT();

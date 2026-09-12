@@ -898,18 +898,46 @@ export async function runSurvey(params: {
     climOk ? `Source: ${climRes.value.source}` : `Climate analysis failed: ${String((climRes as PromiseRejectedResult).reason).slice(0, 150)}`,
   );
 
-  const spec: SpectralMetrics = specRes.status === "fulfilled" ? specRes.value : { available: false, detail: "request failed" };
+  const spec: SpectralMetrics & { fallbacks?: string[] } =
+    specRes.status === "fulfilled" ? specRes.value : { available: false, detail: "request failed" };
+  const specFallbacks = spec.fallbacks ?? [];
   sources.push({
-    name: "Sentinel-2 L2A multispectral (Copernicus Sentinel Hub)",
+    name: spec.source ?? "Sentinel-2 L2A multispectral (Copernicus Sentinel Hub)",
     status: spec.available ? "ok" : "unavailable",
-    detail: spec.available ? "band ratios & indices over 12 months" : spec.detail,
+    detail: spec.available
+      ? `band ratios & indices${spec.sceneDate ? ` · scene ${spec.sceneDate}` : ""}` +
+        (specFallbacks.length ? ` · fallback used after: ${specFallbacks.join(" | ").slice(0, 160)}` : "")
+      : [spec.detail, ...specFallbacks].filter(Boolean).join(" | ").slice(0, 200),
   });
   ev(
     "spectral",
-    spec.available ? "done" : "failed",
-    spec.available ? "تم استخراج النسب الطيفية من Sentinel-2" : `تعذّرت المعالجة الطيفية: ${spec.detail ?? ""}`.slice(0, 220),
-    spec.available ? "Sentinel-2 band ratios extracted" : `Spectral processing unavailable: ${spec.detail ?? ""}`.slice(0, 220),
+    spec.available ? (specFallbacks.length ? "fallback" : "done") : "failed",
+    spec.available
+      ? `تم استخراج النسب الطيفية (${spec.source ?? "Sentinel-2"})` + (specFallbacks.length ? " — عبر المسار البديل بدون مفاتيح" : "")
+      : `تعذّرت المعالجة الطيفية: ${[spec.detail, ...specFallbacks].filter(Boolean).join(" | ")}`.slice(0, 220),
+    spec.available
+      ? `Spectral indices extracted (${spec.source ?? "Sentinel-2"})` + (specFallbacks.length ? " — via keyless fallback" : "")
+      : `Spectral processing unavailable: ${[spec.detail, ...specFallbacks].filter(Boolean).join(" | ")}`.slice(0, 220),
   );
+
+  const nearby = nearRes.status === "fulfilled" ? nearRes.value.features : [];
+  const nearbyError =
+    nearRes.status === "fulfilled"
+      ? nearRes.value.error
+      : String((nearRes as PromiseRejectedResult).reason).slice(0, 160);
+  sources.push({
+    name: "OpenStreetMap Overpass — wells, dams, quarries, mines, energy operators, heritage sites, caves",
+    status: nearbyError ? "unavailable" : "ok",
+    detail: nearbyError ?? `${nearby.length} features within ${Math.min(40, Math.max(radiusKm * 3, radiusKm + 5))} km`,
+  });
+  ev(
+    "nearby",
+    nearbyError ? "failed" : "done",
+    nearbyError ? `تعذّر جلب المواقع المحيطة: ${nearbyError}` : `تم رصد ${nearby.length} موقعاً ومنشأة محيطة`,
+    nearbyError ? `Nearby lookup failed: ${nearbyError}` : `${nearby.length} nearby assets & sites detected`,
+  );
+
+
 
 
   const { potential, indicators } = score(tool, terrain, climate, spec);

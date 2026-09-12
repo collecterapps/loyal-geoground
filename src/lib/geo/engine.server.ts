@@ -834,11 +834,16 @@ export async function runSurvey(params: {
   ev("climate", "running", "جارٍ التحليل المناخي والهيدرولوجي", "Running climate & hydrology analysis");
   ev("spectral", "running", "جارٍ معالجة مرئيات Sentinel-2", "Processing Sentinel-2 imagery");
 
-  const [demRes, climRes, specRes] = await Promise.allSettled([
+  ev("nearby", "running", "جارٍ جلب المنشآت والمواقع المحيطة", "Fetching nearby assets & sites");
+
+  const { fetchNearby } = await import("./nearby.server");
+  const [demRes, climRes, specRes, nearRes] = await Promise.allSettled([
     fetchDem(latitude, longitude, radiusKm),
     fetchClimateResilient(latitude, longitude),
-    fetchSpectral(latitude, longitude, radiusKm),
+    fetchSpectralResilient(latitude, longitude, radiusKm),
+    fetchNearby(latitude, longitude, radiusKm),
   ]);
+
 
   if (demRes.status !== "fulfilled") {
     ev("dem", "failed", "تعذّر جلب نموذج الارتفاع من كل المصادر", "Elevation model unavailable from all providers");

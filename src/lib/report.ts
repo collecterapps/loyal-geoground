@@ -17,7 +17,7 @@ import {
 } from "docx";
 import type { AnalysisResult } from "@/lib/geo/types";
 import { mapImageFn } from "@/lib/geo.functions";
-import { MAP_LAYERS, LABELS_LAYER } from "@/lib/map-layers";
+import { MAP_LAYERS, LABELS_LAYER, CONFIDENCE_THRESHOLDS } from "@/lib/map-layers";
 import logoUrl from "@/assets/logo.png";
 
 

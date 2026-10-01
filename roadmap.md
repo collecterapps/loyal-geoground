@@ -1,7 +1,7 @@
 # Roadmap
-- [ ] Contact form → Resend (save to DB + email yemenatye@gmail.com)
-- [ ] Candidate targets table + Google Earth links in DOCX/XLSX, auto column widths
-- [ ] Top/bottom bars: sticky, responsive, gradient
-- [ ] Avatar in top bar + in report
-- [ ] Nearby fetch robustness (retry/split queries)
-- [ ] GPS "use my location" for survey
+- [x] Contact form → Resend (save to DB + email yemenatye@gmail.com)
+- [x] Candidate targets table + Google Earth links in DOCX/XLSX, auto column widths
+- [x] Top/bottom bars: sticky, responsive, gradient
+- [x] Avatar in top bar + in report
+- [x] Nearby fetch robustness (retry/split queries)
+- [x] GPS "use my location" for survey

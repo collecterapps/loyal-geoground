@@ -13,14 +13,18 @@ function esc(s: string) {
 async function send(payload: Record<string, unknown>) {
   const lovableKey = process.env["LOVABLE_API_KEY"];
   const resendKey = process.env["RESEND_API_KEY"];
-  if (!lovableKey || !resendKey) throw new Error("email service is not configured");
-  const res = await fetch(`${GATEWAY_URL}/emails`, {
+  if (!resendKey) throw new Error("email service is not configured");
+  // A raw Resend key (re_...) talks to Resend directly; a connector key goes via the gateway.
+  const direct = resendKey.startsWith("re_") || !lovableKey;
+  const res = await fetch(direct ? "https://api.resend.com/emails" : `${GATEWAY_URL}/emails`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${lovableKey}`,
-      "X-Connection-Api-Key": resendKey,
-    },
+    headers: direct
+      ? { "Content-Type": "application/json", Authorization: `Bearer ${resendKey}` }
+      : {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${lovableKey}`,
+          "X-Connection-Api-Key": resendKey,
+        },
     body: JSON.stringify(payload),
   });
   if (!res.ok) {

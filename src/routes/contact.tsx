@@ -10,6 +10,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { supabase } from "@/integrations/supabase/client";
 import { useI18n, useT } from "@/lib/i18n";
 import { toast } from "sonner";
+import { sendContactEmail } from "@/lib/contact.functions";
 import { Loader2, Mail, MapPin, MessageSquare, Info, CheckCircle2, AlertTriangle } from "lucide-react";
 
 const CONTACT_LD = {
@@ -76,6 +77,14 @@ function ContactPage() {
       subject: form.subject.trim() || null,
       message: form.message.trim(),
     });
+    if (!error) {
+      try {
+        const r = await sendContactEmail({ data: { name: form.name, email: form.email, subject: form.subject, message: form.message } });
+        if (!r.delivered) console.warn("contact email:", r.errors);
+      } catch (e) {
+        console.warn("contact email failed", e);
+      }
+    }
     setBusy(false);
     if (error) {
       setState({ ok: false, text: `${t("messageFailed")} — ${error.message}` });

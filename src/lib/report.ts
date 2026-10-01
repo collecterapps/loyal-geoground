@@ -2,6 +2,7 @@ import {
   AlignmentType,
   BorderStyle,
   Document,
+  ExternalHyperlink,
   Footer,
   HeadingLevel,
   ImageRun,
@@ -19,6 +20,63 @@ import type { AnalysisResult } from "@/lib/geo/types";
 import { mapImageFn } from "@/lib/geo.functions";
 import { MAP_LAYERS, LABELS_LAYER, CONFIDENCE_THRESHOLDS } from "@/lib/map-layers";
 import logoUrl from "@/assets/logo.png";
+import { supabase } from "@/integrations/supabase/client";
+
+/** Google Earth web view centred on a coordinate. */
+export function earthUrl(lat: number, lon: number) {
+  return `https://earth.google.com/web/@${lat},${lon},600a,2500d,35y,0h,0t,0r`;
+}
+
+function kmBetween(aLat: number, aLon: number, bLat: number, bLon: number) {
+  const r = Math.PI / 180;
+  const s = Math.sin(((bLat - aLat) * r) / 2) ** 2 + Math.cos(aLat * r) * Math.cos(bLat * r) * Math.sin(((bLon - aLon) * r) / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(s)));
+}
+
+/** Current user's uploaded avatar (camera/gallery) as bytes, or null. */
+async function fetchAvatar(): Promise<{ bytes: Uint8Array; ext: "png" | "jpg" } | null> {
+  try {
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) return null;
+    const { data } = await supabase.from("profiles").select("avatar_url").eq("id", u.user.id).maybeSingle();
+    const path = data?.avatar_url;
+    if (!path) return null;
+    let url = path;
+    if (!path.startsWith("http")) {
+      const { data: s } = await supabase.storage.from("avatars").createSignedUrl(path, 600);
+      if (!s?.signedUrl) return null;
+      url = s.signedUrl;
+    }
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    const ext = bytes[0] === 0x89 && bytes[1] === 0x50 ? "png" : bytes[0] === 0xff && bytes[1] === 0xd8 ? "jpg" : null;
+    return ext ? { bytes, ext } : null;
+  } catch {
+    return null;
+  }
+}
+
+function linkCell(text: string, url: string) {
+  return new TableCell({
+    verticalAlign: VerticalAlign.CENTER,
+    shading: { type: ShadingType.CLEAR, fill: SNOW, color: "auto" },
+    margins: { top: 60, bottom: 60, left: 80, right: 80 },
+    borders: {
+      top: { style: BorderStyle.SINGLE, size: 4, color: SKY },
+      bottom: { style: BorderStyle.SINGLE, size: 4, color: SKY },
+      left: { style: BorderStyle.SINGLE, size: 4, color: SKY },
+      right: { style: BorderStyle.SINGLE, size: 4, color: SKY },
+    },
+    width: { size: 25, type: WidthType.PERCENTAGE },
+    children: [
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        children: [new ExternalHyperlink({ link: url, children: [new TextRun({ text, style: "Hyperlink", color: SKY_DEEP, underline: {} })] })],
+      }),
+    ],
+  });
+}
 
 
 export const APP_URL = "https://loyal-geoground.lovable.app";
@@ -113,12 +171,21 @@ function cell(text: string, bold = false, header = false) {
 export async function buildExplorationDocx(opts: { result: AnalysisResult; code: string; title: string }): Promise<Blob> {
   const { result, code, title } = opts;
 
-  const [mapImg, logoBytes] = await Promise.all([
+  const [mapImg, logoBytes, avatar] = await Promise.all([
     mapImageFn({
       data: { latitude: result.latitude, longitude: result.longitude, radiusKm: result.radiusKm, width: 900, height: 620 },
     }).catch(() => ({ base64: null as string | null })),
     fetchLogoBytes(),
+    fetchAvatar(),
   ]);
+
+  const avatarPara = avatar
+    ? new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { before: 120, after: 60 },
+        children: [new ImageRun({ type: avatar.ext, data: avatar.bytes, transformation: { width: 72, height: 72 } })],
+      })
+    : null;
 
   const mapImage = mapImg.base64
     ? new Paragraph({
@@ -155,19 +222,27 @@ export async function buildExplorationDocx(opts: { result: AnalysisResult; code:
   const targetRows = [
     new TableRow({
       tableHeader: true,
-      children: [cell("الترتيب", true, true), cell("خط العرض", true, true), cell("خط الطول", true, true), cell("الدرجة / العمق", true, true)],
+      children: [cell("الترتيب / الدرجة", true, true), cell("الإحداثيات", true, true), cell("البعد عن المركز / العمق", true, true), cell("خريطة Google Earth", true, true)],
     }),
     ...result.targets.map(
       (t) =>
         new TableRow({
           children: [
-            cell(`#${t.rank}`),
-            cell(String(t.latitude)),
-            cell(String(t.longitude)),
-            cell(`${t.score}% · ${t.depthMinM ?? "-"}–${t.depthMaxM ?? "-"} م`),
+            cell(`#${t.rank} · ${t.score}%`),
+            cell(`${t.latitude}, ${t.longitude}`),
+            cell(`${kmBetween(result.latitude, result.longitude, t.latitude, t.longitude).toFixed(2)} كم · ${t.depthMinM ?? "-"}–${t.depthMaxM ?? "-"} م`),
+            linkCell("فتح في Google Earth", earthUrl(t.latitude, t.longitude)),
           ],
         }),
     ),
+    new TableRow({
+      children: [
+        cell("مركز الاستكشاف", true),
+        cell(`${result.latitude}, ${result.longitude}`),
+        cell(`نصف القطر ${result.radiusKm} كم`),
+        linkCell("فتح في Google Earth", earthUrl(result.latitude, result.longitude)),
+      ],
+    }),
   ];
 
   const eventRows = (result.events ?? []).length
@@ -264,6 +339,7 @@ export async function buildExplorationDocx(opts: { result: AnalysisResult; code:
             spacing: { after: 200 },
             children: [new TextRun({ text: "تقرير عملية استكشاف عبر الأقمار الصناعية", rightToLeft: true, color: INK })],
           }),
+          ...(avatarPara ? [avatarPara, p("صاحب الحساب المُعِدّ للتقرير")] : []),
           h("بيانات عملية الاستكشاف"),
           new Table({
             width: { size: 100, type: WidthType.PERCENTAGE },
@@ -293,7 +369,7 @@ export async function buildExplorationDocx(opts: { result: AnalysisResult; code:
           new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, alignment: AlignmentType.CENTER, rows: indicatorRows }),
           h("تقاطع الطبقات"),
           ...result.overlay.map((o) => p(`${o.nameAr}: ${o.value}`)),
-          h("النطاقات المرشحة"),
+          h("النطاقات المرشحة والنتائج المكانية"),
           new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, alignment: AlignmentType.CENTER, rows: targetRows }),
           ...(nearbyRows.length
             ? [
@@ -341,10 +417,14 @@ export async function buildExplorationXlsx(opts: { result: AnalysisResult; code:
   });
   ws.columns = [{ width: 26 }, { width: 26 }, { width: 24 }, { width: 24 }];
 
-  const logo = await fetchLogoBytes();
+  const [logo, avatar] = await Promise.all([fetchLogoBytes(), fetchAvatar()]);
   if (logo) {
     const imgId = wb.addImage({ buffer: logo.buffer as ArrayBuffer, extension: "png" });
     ws.addImage(imgId, { tl: { col: 0.2, row: 0.2 }, ext: { width: 74, height: 74 } });
+  }
+  if (avatar) {
+    const avId = wb.addImage({ buffer: avatar.bytes.buffer as ArrayBuffer, extension: avatar.ext === "jpg" ? "jpeg" : "png" });
+    ws.addImage(avId, { tl: { col: 3.55, row: 0.2 }, ext: { width: 66, height: 66 } });
   }
 
   const fill = (row: number, from: number, to: number, color: string) => {
@@ -434,11 +514,22 @@ export async function buildExplorationXlsx(opts: { result: AnalysisResult; code:
   for (const o of result.overlay) dataRow([o.nameAr, o.value, o.nameEn, "—"]);
   ws.addRow([]);
 
-  section("النطاقات المرشحة");
-  dataRow(["الترتيب", "خط العرض", "خط الطول", "الدرجة / العمق"], true);
+  section("النطاقات المرشحة والنتائج المكانية");
+  dataRow(["الترتيب / الدرجة", "الإحداثيات", "البعد عن المركز / العمق", "خريطة Google Earth"], true);
+  const linkRowX = (vals: string[], lat: number, lon: number) => {
+    const r = dataRow([...vals, "فتح في Google Earth"]);
+    const c = ws.getCell(r.number, 4);
+    c.value = { text: "فتح في Google Earth", hyperlink: earthUrl(lat, lon) };
+    c.font = { color: { argb: `FF${SKY_DEEP}` }, underline: true };
+  };
   for (const t of result.targets) {
-    dataRow([`#${t.rank}`, t.latitude, t.longitude, `${t.score}% · ${t.depthMinM ?? "-"}–${t.depthMaxM ?? "-"} م`]);
+    linkRowX(
+      [`#${t.rank} · ${t.score}%`, `${t.latitude}, ${t.longitude}`, `${kmBetween(result.latitude, result.longitude, t.latitude, t.longitude).toFixed(2)} كم · ${t.depthMinM ?? "-"}–${t.depthMaxM ?? "-"} م`],
+      t.latitude,
+      t.longitude,
+    );
   }
+  linkRowX(["مركز الاستكشاف", `${result.latitude}, ${result.longitude}`, `نصف القطر ${result.radiusKm} كم`], result.latitude, result.longitude);
   ws.addRow([]);
 
   section("المنشآت والمواقع داخل نطاق الاستكشاف والقريبة منه");

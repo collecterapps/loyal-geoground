@@ -33,6 +33,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { useI18n, useT } from "@/lib/i18n";
 import { useAuth } from "@/hooks/useAuth";
+import { useProfile } from "@/hooks/useProfile";
 import { supabase } from "@/integrations/supabase/client";
 import { PwaInstallButton } from "@/components/PwaInstallButton";
 import { useSocialLinks } from "@/hooks/useSocialLinks";
@@ -55,6 +56,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { lang, toggle } = useI18n();
   const { user, isAdmin } = useAuth();
   const socialLinks = useSocialLinks();
+  const { avatarUrl, profile } = useProfile();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const ar = lang === "ar";
@@ -92,8 +94,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col surface-sky">
       {/* Fixed top bar */}
-      <header className="fixed inset-x-0 top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:px-5">
+      <header className="bar-gradient fixed inset-x-0 top-0 z-40 border-b border-border/70 pt-[env(safe-area-inset-top)] shadow-sm backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-7xl items-center gap-1 px-2 sm:gap-2 sm:px-5">
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon" aria-label={t("menu")}>
@@ -217,7 +219,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="ms-auto flex items-center gap-0.5">
-            <Button variant="ghost" size="icon" aria-label={t("share")} onClick={share}>
+            <Button variant="ghost" size="icon" aria-label={t("share")} onClick={share} className="hidden min-[400px]:inline-flex">
               <Share2 className="size-5" />
             </Button>
 
@@ -227,20 +229,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span className="text-[10px] font-bold">{lang === "ar" ? "EN" : "ع"}</span>
             </Button>
             <Link to={user ? "/account" : "/auth"} aria-label={t("account")}>
-              <Button variant="ghost" size="icon" aria-label={t("account")}>
-                <UserRound className="size-5" />
+              <Button variant="ghost" size="icon" aria-label={t("account")} className="rounded-full">
+                {avatarUrl ? (
+                  <img
+                    src={avatarUrl}
+                    alt={profile?.full_name ?? t("account")}
+                    className="size-8 rounded-full object-cover ring-2 ring-primary/60"
+                  />
+                ) : (
+                  <UserRound className="size-5" />
+                )}
               </Button>
             </Link>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-3 pt-20 pb-28 sm:px-5 md:pb-16">{children}</main>
+      <main className="mx-auto w-full max-w-7xl flex-1 px-3 pt-[calc(5rem+env(safe-area-inset-top))] pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-5 md:pb-16">{children}</main>
 
       <PwaInstallButton />
 
       {/* Fixed bottom bar */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-background/90 backdrop-blur-xl md:hidden">
+      <nav className="bar-gradient fixed inset-x-0 bottom-0 z-40 border-t border-border/70 pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_10px_-4px_var(--color-border)] backdrop-blur-xl md:hidden">
         <div className="mx-auto grid max-w-7xl grid-cols-4">
           {bottomItems.map((it) => {
             const active = pathname === it.to;
@@ -249,8 +259,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 key={it.to}
                 to={it.to}
                 className={cn(
-                  "flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors",
-                  active ? "text-primary" : "text-muted-foreground",
+                  "relative flex min-w-0 flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors",
+                  active ? "text-primary after:absolute after:top-0 after:h-0.5 after:w-8 after:rounded-full after:bg-primary" : "text-muted-foreground",
                 )}
               >
                 <it.icon className={cn("size-5", active && "drop-shadow-sm")} />

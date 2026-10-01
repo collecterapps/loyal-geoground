@@ -189,12 +189,23 @@ export async function fetchNearby(
     .join("");
   const query = `[out:json][timeout:40];(${blocks});out center 400;`;
 
-  let elements: OverpassEl[];
+  let elements: OverpassEl[] = [];
+  let error: string | undefined;
   try {
-    elements = await overpass(query);
+    elements = await overpass(query, 30000);
   } catch (e) {
-    return { features: [], error: (e as Error).message.slice(0, 160) };
+    // Fallback: smaller per-category queries in parallel with a tighter radius so
+    // busy/overloaded mirrors still answer; partial results are kept.
+    const small = Math.round(Math.min(around, 20000));
+    const parts = await Promise.allSettled(
+      categories.map((c) =>
+        overpass(`[out:json][timeout:25];(${QUERIES[c].map((q) => `${q}(around:${small},${lat},${lon});`).join("")});out center 120;`, 25000),
+      ),
+    );
+    for (const p of parts) if (p.status === "fulfilled") elements.push(...p.value);
+    if (!parts.some((p) => p.status === "fulfilled")) error = (e as Error).message.slice(0, 160);
   }
+  if (error) return { features: [], error };
 
   const catOf = (tags: Record<string, string>): NearbyCategory | null => {
     if (tags["natural"] === "cave_entrance" || tags["man_made"] === "tunnel" || tags["man_made"] === "qanat" || tags["tunnel"] || tags["historic"] === "tunnel")

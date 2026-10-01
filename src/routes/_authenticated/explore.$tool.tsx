@@ -14,7 +14,7 @@ import { runSurveyFn, geocodeFn } from "@/lib/geo.functions";
 import { supabase } from "@/integrations/supabase/client";
 import type { AnalysisResult, ToolType } from "@/lib/geo/types";
 import { AnalysisTasks, type Task } from "@/components/AnalysisTasks";
-import { Loader2, MapPin, Search } from "lucide-react";
+import { Loader2, MapPin, Search, LocateFixed } from "lucide-react";
 
 type GeoPlace = { name: string; country?: string; admin1?: string; latitude: number; longitude: number };
 
@@ -59,6 +59,7 @@ function ExplorePage() {
     { key: "spectral", label: t("taskSpectral"), status: "pending" },
     { key: "indices", label: t("taskIndices"), status: "pending" },
     { key: "targets", label: t("taskTargets"), status: "pending" },
+    { key: "nearby", label: ar ? "جلب المواقع المحيطة (آبار، محاجر، طاقة، آثار، كهوف)" : "Nearby assets (wells, quarries, energy, heritage, caves)", status: "pending" },
   ];
 
   const setTask = (key: string, status: Task["status"], detail?: string) =>
@@ -77,6 +78,29 @@ function ExplorePage() {
     } finally {
       setSearching(false);
     }
+  };
+
+  const [locating, setLocating] = useState(false);
+  const useMyLocation = () => {
+    if (!("geolocation" in navigator)) {
+      toast.error(ar ? "المتصفح لا يدعم تحديد الموقع" : "Geolocation not supported");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLat(Number(pos.coords.latitude.toFixed(6)));
+        setLon(Number(pos.coords.longitude.toFixed(6)));
+        setPlace(ar ? "موقعي الحالي" : "My current location");
+        setLocating(false);
+        toast.success(ar ? `تم تحديد موقعك (دقة ±${Math.round(pos.coords.accuracy)} م)` : `Location set (±${Math.round(pos.coords.accuracy)} m)`);
+      },
+      (err) => {
+        setLocating(false);
+        toast.error(ar ? `تعذّر تحديد الموقع: ${err.message}` : `Could not get location: ${err.message}`);
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+    );
   };
 
   const pickPlace = (pl: GeoPlace) => {
@@ -115,6 +139,11 @@ function ExplorePage() {
       setTask("indices", "done", `${r.indicators.length} ${ar ? "مؤشراً" : "indicators"} · ${r.overlay.length} ${ar ? "طبقة" : "layers"}`);
       setTask("targets", "done", `${r.targets.length} ${ar ? "نطاقاً مرشحاً" : "candidate targets"}`);
 
+      setTask(
+        "nearby",
+        r.nearby?.length ? "done" : r.nearbyError ? "failed" : "done",
+        r.nearby?.length ? `${r.nearby.length} ${ar ? "موقعاً" : "features"} · ${r.nearby.filter((f) => f.inArea).length} ${ar ? "داخل النطاق" : "in area"}` : r.nearbyError ?? (ar ? "لا توجد مواقع مسجّلة" : "none recorded"),
+      );
       setResult(r);
       toast.success(ar ? "اكتمل المسح والتحليل" : "Survey completed");
     } catch (e) {
@@ -219,8 +248,11 @@ function ExplorePage() {
                   onKeyDown={(e) => e.key === "Enter" && doGeocode()}
                   placeholder={t("searchPlaceholder")}
                 />
-                <Button variant="secondary" onClick={doGeocode} disabled={searching}>
+                <Button variant="secondary" onClick={doGeocode} disabled={searching} aria-label={t("search")}>
                   {searching ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
+                </Button>
+                <Button variant="outline" onClick={useMyLocation} disabled={locating} aria-label={ar ? "موقعي الحالي (GPS)" : "My location (GPS)"} title="GPS">
+                  {locating ? <Loader2 className="size-4 animate-spin" /> : <LocateFixed className="size-4" />}
                 </Button>
               </div>
 

@@ -248,7 +248,7 @@ function ExplorePage() {
                   onKeyDown={(e) => e.key === "Enter" && doGeocode()}
                   placeholder={t("searchPlaceholder")}
                 />
-                <Button variant="secondary" onClick={doGeocode} disabled={searching} aria-label={t("search")}>
+                <Button variant="secondary" onClick={doGeocode} disabled={searching} aria-label={ar ? "بحث" : "Search"}>
                   {searching ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
                 </Button>
                 <Button variant="outline" onClick={useMyLocation} disabled={locating} aria-label={ar ? "موقعي الحالي (GPS)" : "My location (GPS)"} title="GPS">

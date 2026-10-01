@@ -263,5 +263,4 @@ export async function fetchNearby(
     return (counts[f.category] ?? 0) <= perCategory;
   });
   return { features: limited };
-  void blocks;
 }

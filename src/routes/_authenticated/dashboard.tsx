@@ -12,6 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { adminDirectoryFn } from "@/lib/admin.functions";
+import { UserManager } from "@/components/admin/UserManager";
 import { sentinelStatusFn, saveSentinelKeysFn } from "@/lib/settings.functions";
 import { useI18n, useT } from "@/lib/i18n";
 import { toast } from "sonner";
@@ -59,6 +60,14 @@ function DashboardPage() {
       .select("id,platform,label,url,sort_order,enabled")
       .order("sort_order")
       .then(({ data }) => setLinks((data ?? []) as SocialLink[]));
+
+  const loadDirectory = () =>
+    adminDirectoryFn()
+      .then((d) => {
+        setUsers(d.users);
+        setRoles(d.roles);
+      })
+      .catch(() => undefined);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -180,27 +189,7 @@ function DashboardPage() {
         </TabsList>
 
         <TabsContent value="users">
-          <Card>
-            <CardContent className="space-y-3 p-5">
-              {users.map((u) => (
-                <div key={u.id} className="flex items-center justify-between border-b pb-2 text-sm last:border-0">
-                  <div>
-                    <p className="font-medium">{u.full_name ?? u.email}</p>
-                    <p className="text-xs text-muted-foreground">{u.email}</p>
-                  </div>
-                  <div className="flex gap-1">
-                    {roles
-                      .filter((r) => r.user_id === u.id)
-                      .map((r) => (
-                        <Badge key={r.role} variant={r.role === "admin" ? "default" : "secondary"}>
-                          {r.role}
-                        </Badge>
-                      ))}
-                  </div>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
+          <UserManager users={users} roles={roles} ar={ar} reload={() => void loadDirectory()} />
         </TabsContent>
 
         <TabsContent value="sentinel">

@@ -21,10 +21,11 @@ import { mapImageFn } from "@/lib/geo.functions";
 import { MAP_LAYERS, LABELS_LAYER, CONFIDENCE_THRESHOLDS } from "@/lib/map-layers";
 import logoUrl from "@/assets/logo.png";
 import { supabase } from "@/integrations/supabase/client";
+import { earthWebUrl } from "@/lib/earth";
 
 /** Google Earth web view centred on a coordinate. */
 export function earthUrl(lat: number, lon: number) {
-  return `https://earth.google.com/web/@${lat},${lon},600a,2500d,35y,0h,0t,0r`;
+  return earthWebUrl(lat, lon);
 }
 
 function kmBetween(aLat: number, aLon: number, bLat: number, bLon: number) {

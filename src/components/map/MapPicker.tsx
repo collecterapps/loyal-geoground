@@ -18,10 +18,12 @@ export function MapPicker(props: {
   const { lang } = useI18n();
   const fallback = <Skeleton className="w-full rounded-2xl" style={{ height: props.height ?? 340 }} />;
   return (
-    <ClientOnly fallback={fallback}>
-      <Suspense fallback={fallback}>
-        <LeafletMap {...props} ar={lang === "ar"} />
-      </Suspense>
-    </ClientOnly>
+    <div className="relative isolate z-0">
+      <ClientOnly fallback={fallback}>
+        <Suspense fallback={fallback}>
+          <LeafletMap {...props} ar={lang === "ar"} />
+        </Suspense>
+      </ClientOnly>
+    </div>
   );
 }

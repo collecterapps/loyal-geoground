@@ -54,7 +54,10 @@ export function UserManager({ users, roles, ar, reload }: { users: U[]; roles: R
 
   const setPassword = async (u: U) => {
     const p = pw[u.id] ?? "";
-    if (p.length < 8) return toast.error(ar ? "كلمة المرور 8 أحرف على الأقل" : "Password must be at least 8 characters");
+    if (p.length < 8) {
+      toast.error(ar ? "كلمة المرور 8 أحرف على الأقل" : "Password must be at least 8 characters");
+      return;
+    }
     setRowBusy(u.id);
     try {
       await adminSetPasswordFn({ data: { userId: u.id, password: p } });

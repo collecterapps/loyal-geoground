@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/resend";
 const INBOX = "yemenatye@gmail.com";
-const FROM = "Loyal GeoGround <onboarding@resend.dev>";
+export const FROM = "Loyal GeoGround <onboarding@resend.dev>";
 
 type Input = { name: string; email: string; subject?: string | undefined; message: string };
 
@@ -10,7 +10,7 @@ function esc(s: string) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-async function send(payload: Record<string, unknown>) {
+export async function sendEmail(payload: Record<string, unknown>) {
   const lovableKey = process.env["LOVABLE_API_KEY"];
   const resendKey = process.env["RESEND_API_KEY"];
   if (!resendKey) throw new Error("email service is not configured");
@@ -66,12 +66,12 @@ export const sendContactEmail = createServerFn({ method: "POST" })
 
     const errors: string[] = [];
     try {
-      await send({ from: FROM, to: [INBOX], reply_to: data.email, subject: `[تواصل معنا] ${subject}`, html: body });
+      await sendEmail({ from: FROM, to: [INBOX], reply_to: data.email, subject: `[تواصل معنا] ${subject}`, html: body });
     } catch (e) {
       errors.push((e as Error).message);
     }
     try {
-      await send({
+      await sendEmail({
         from: FROM,
         to: [data.email],
         reply_to: INBOX,

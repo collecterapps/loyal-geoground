@@ -26,6 +26,7 @@ import { Route as AuthenticatedTeamsRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedExplorationIdRouteImport } from './routes/_authenticated/exploration.$id'
 import { Route as AuthenticatedExploreToolRouteImport } from './routes/_authenticated/explore.$tool'
 import { Route as AuthenticatedMapIdRouteImport } from './routes/_authenticated/map.$id'
+import { Route as AuthenticatedTeamsIdRouteImport } from './routes/_authenticated/teams.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -113,6 +114,11 @@ const AuthenticatedMapIdRoute = AuthenticatedMapIdRouteImport.update({
   path: '/map/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedTeamsIdRoute = AuthenticatedTeamsIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => AuthenticatedTeamsRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -127,10 +133,11 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/reports': typeof AuthenticatedReportsRoute
   '/stats': typeof AuthenticatedStatsRoute
-  '/teams': typeof AuthenticatedTeamsRoute
+  '/teams': typeof AuthenticatedTeamsRouteWithChildren
   '/exploration/$id': typeof AuthenticatedExplorationIdRoute
   '/explore/$tool': typeof AuthenticatedExploreToolRoute
   '/map/$id': typeof AuthenticatedMapIdRoute
+  '/teams/$id': typeof AuthenticatedTeamsIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -145,10 +152,11 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/reports': typeof AuthenticatedReportsRoute
   '/stats': typeof AuthenticatedStatsRoute
-  '/teams': typeof AuthenticatedTeamsRoute
+  '/teams': typeof AuthenticatedTeamsRouteWithChildren
   '/exploration/$id': typeof AuthenticatedExplorationIdRoute
   '/explore/$tool': typeof AuthenticatedExploreToolRoute
   '/map/$id': typeof AuthenticatedMapIdRoute
+  '/teams/$id': typeof AuthenticatedTeamsIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -165,10 +173,11 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/reports': typeof AuthenticatedReportsRoute
   '/_authenticated/stats': typeof AuthenticatedStatsRoute
-  '/_authenticated/teams': typeof AuthenticatedTeamsRoute
+  '/_authenticated/teams': typeof AuthenticatedTeamsRouteWithChildren
   '/_authenticated/exploration/$id': typeof AuthenticatedExplorationIdRoute
   '/_authenticated/explore/$tool': typeof AuthenticatedExploreToolRoute
   '/_authenticated/map/$id': typeof AuthenticatedMapIdRoute
+  '/_authenticated/teams/$id': typeof AuthenticatedTeamsIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -189,6 +198,7 @@ export interface FileRouteTypes {
     | '/exploration/$id'
     | '/explore/$tool'
     | '/map/$id'
+    | '/teams/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -207,6 +217,7 @@ export interface FileRouteTypes {
     | '/exploration/$id'
     | '/explore/$tool'
     | '/map/$id'
+    | '/teams/$id'
   id:
     | '__root__'
     | '/'
@@ -226,6 +237,7 @@ export interface FileRouteTypes {
     | '/_authenticated/exploration/$id'
     | '/_authenticated/explore/$tool'
     | '/_authenticated/map/$id'
+    | '/_authenticated/teams/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -361,15 +373,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMapIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/teams/$id': {
+      id: '/_authenticated/teams/$id'
+      path: '/$id'
+      fullPath: '/teams/$id'
+      preLoaderRoute: typeof AuthenticatedTeamsIdRouteImport
+      parentRoute: typeof AuthenticatedTeamsRoute
+    }
   }
 }
+
+interface AuthenticatedTeamsRouteChildren {
+  AuthenticatedTeamsIdRoute: typeof AuthenticatedTeamsIdRoute
+}
+
+const AuthenticatedTeamsRouteChildren: AuthenticatedTeamsRouteChildren = {
+  AuthenticatedTeamsIdRoute: AuthenticatedTeamsIdRoute,
+}
+
+const AuthenticatedTeamsRouteWithChildren =
+  AuthenticatedTeamsRoute._addFileChildren(AuthenticatedTeamsRouteChildren)
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedReportsRoute: typeof AuthenticatedReportsRoute
   AuthenticatedStatsRoute: typeof AuthenticatedStatsRoute
-  AuthenticatedTeamsRoute: typeof AuthenticatedTeamsRoute
+  AuthenticatedTeamsRoute: typeof AuthenticatedTeamsRouteWithChildren
   AuthenticatedExplorationIdRoute: typeof AuthenticatedExplorationIdRoute
   AuthenticatedExploreToolRoute: typeof AuthenticatedExploreToolRoute
   AuthenticatedMapIdRoute: typeof AuthenticatedMapIdRoute
@@ -380,7 +410,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedReportsRoute: AuthenticatedReportsRoute,
   AuthenticatedStatsRoute: AuthenticatedStatsRoute,
-  AuthenticatedTeamsRoute: AuthenticatedTeamsRoute,
+  AuthenticatedTeamsRoute: AuthenticatedTeamsRouteWithChildren,
   AuthenticatedExplorationIdRoute: AuthenticatedExplorationIdRoute,
   AuthenticatedExploreToolRoute: AuthenticatedExploreToolRoute,
   AuthenticatedMapIdRoute: AuthenticatedMapIdRoute,

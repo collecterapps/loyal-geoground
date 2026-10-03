@@ -537,6 +537,17 @@ export type Database = {
         Args: { _team: string; _user: string }
         Returns: boolean
       }
+      team_member_profiles: {
+        Args: { _team: string }
+        Returns: {
+          avatar_url: string
+          email: string
+          full_name: string
+          joined_at: string
+          role: string
+          user_id: string
+        }[]
+      }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"

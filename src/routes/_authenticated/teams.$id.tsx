@@ -379,7 +379,7 @@ function TeamPage() {
                           <a href={`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(msgText(""))}`} target="_blank" rel="noreferrer"><Button size="sm" variant="outline">Telegram</Button></a>
                           <a href={mailtoFor(i.email ?? "", link)}><Button size="sm" variant="outline">Email</Button></a>
                           {"share" in navigator ? (
-                            <Button size="sm" variant="outline" onClick={() => navigator.share({ title: team?.name, text: msgText(link) }).catch(() => undefined)}>
+                            <Button size="sm" variant="outline" onClick={() => navigator.share({ title: team?.name ?? "Loyal GeoGround", text: msgText(link) }).catch(() => undefined)}>
                               {ar ? "مشاركة" : "Share"}
                             </Button>
                           ) : null}

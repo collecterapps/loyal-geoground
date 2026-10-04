@@ -23,6 +23,7 @@ import { Route as AuthenticatedDashboardRouteImport } from './routes/_authentica
 import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticated/reports'
 import { Route as AuthenticatedStatsRouteImport } from './routes/_authenticated/stats'
 import { Route as AuthenticatedTeamsRouteImport } from './routes/_authenticated/teams'
+import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as AuthenticatedExplorationIdRouteImport } from './routes/_authenticated/exploration.$id'
 import { Route as AuthenticatedExploreToolRouteImport } from './routes/_authenticated/explore.$tool'
 import { Route as AuthenticatedMapIdRouteImport } from './routes/_authenticated/map.$id'
@@ -97,6 +98,11 @@ const AuthenticatedTeamsRoute = AuthenticatedTeamsRouteImport.update({
   path: '/teams',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const InviteTokenRoute = InviteTokenRouteImport.update({
+  id: '/invite/$token',
+  path: '/invite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedExplorationIdRoute =
   AuthenticatedExplorationIdRouteImport.update({
     id: '/exploration/$id',
@@ -134,6 +140,7 @@ export interface FileRoutesByFullPath {
   '/reports': typeof AuthenticatedReportsRoute
   '/stats': typeof AuthenticatedStatsRoute
   '/teams': typeof AuthenticatedTeamsRouteWithChildren
+  '/invite/$token': typeof InviteTokenRoute
   '/exploration/$id': typeof AuthenticatedExplorationIdRoute
   '/explore/$tool': typeof AuthenticatedExploreToolRoute
   '/map/$id': typeof AuthenticatedMapIdRoute
@@ -153,6 +160,7 @@ export interface FileRoutesByTo {
   '/reports': typeof AuthenticatedReportsRoute
   '/stats': typeof AuthenticatedStatsRoute
   '/teams': typeof AuthenticatedTeamsRouteWithChildren
+  '/invite/$token': typeof InviteTokenRoute
   '/exploration/$id': typeof AuthenticatedExplorationIdRoute
   '/explore/$tool': typeof AuthenticatedExploreToolRoute
   '/map/$id': typeof AuthenticatedMapIdRoute
@@ -174,6 +182,7 @@ export interface FileRoutesById {
   '/_authenticated/reports': typeof AuthenticatedReportsRoute
   '/_authenticated/stats': typeof AuthenticatedStatsRoute
   '/_authenticated/teams': typeof AuthenticatedTeamsRouteWithChildren
+  '/invite/$token': typeof InviteTokenRoute
   '/_authenticated/exploration/$id': typeof AuthenticatedExplorationIdRoute
   '/_authenticated/explore/$tool': typeof AuthenticatedExploreToolRoute
   '/_authenticated/map/$id': typeof AuthenticatedMapIdRoute
@@ -195,6 +204,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/stats'
     | '/teams'
+    | '/invite/$token'
     | '/exploration/$id'
     | '/explore/$tool'
     | '/map/$id'
@@ -214,6 +224,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/stats'
     | '/teams'
+    | '/invite/$token'
     | '/exploration/$id'
     | '/explore/$tool'
     | '/map/$id'
@@ -234,6 +245,7 @@ export interface FileRouteTypes {
     | '/_authenticated/reports'
     | '/_authenticated/stats'
     | '/_authenticated/teams'
+    | '/invite/$token'
     | '/_authenticated/exploration/$id'
     | '/_authenticated/explore/$tool'
     | '/_authenticated/map/$id'
@@ -250,6 +262,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   SupportRoute: typeof SupportRoute
   TermsRoute: typeof TermsRoute
+  InviteTokenRoute: typeof InviteTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -352,6 +365,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTeamsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/invite/$token': {
+      id: '/invite/$token'
+      path: '/invite/$token'
+      fullPath: '/invite/$token'
+      preLoaderRoute: typeof InviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/exploration/$id': {
       id: '/_authenticated/exploration/$id'
       path: '/exploration/$id'
@@ -429,6 +449,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   SupportRoute: SupportRoute,
   TermsRoute: TermsRoute,
+  InviteTokenRoute: InviteTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

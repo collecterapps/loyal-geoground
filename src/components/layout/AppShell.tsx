@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import {
   Menu,
@@ -22,6 +22,7 @@ import {
   Mail,
   Mountain,
   Waves,
+  Users,
 
 } from "lucide-react";
 
@@ -58,6 +59,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const socialLinks = useSocialLinks();
   const { avatarUrl, profile } = useProfile();
   const navigate = useNavigate();
+  useEffect(() => {
+    const tok = user ? localStorage.getItem("pendingInvite") : null;
+    if (tok && !window.location.pathname.startsWith("/invite/")) navigate({ to: "/invite/$token", params: { token: tok } });
+  }, [user, navigate]);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const ar = lang === "ar";
   const [menuOpen, setMenuOpen] = useState(false);
@@ -127,6 +132,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {[
                   { to: "/reports", label: t("reports"), icon: FileBarChart },
                   { to: "/stats", label: t("stats"), icon: BarChart3 },
+                  { to: "/teams", label: lang === "ar" ? "الفرق الميدانية" : "Field teams", icon: Users },
                   { to: "/account", label: t("account"), icon: UserRound },
                   ...(isAdmin ? [{ to: "/dashboard", label: t("dashboard"), icon: LayoutDashboard }] : []),
                 ].map((l) => (

@@ -23,6 +23,9 @@ import {
   Mountain,
   Waves,
   Users,
+  ShieldCheck,
+  FileText,
+  Satellite,
 
 } from "lucide-react";
 
@@ -65,6 +68,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [user, navigate]);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const ar = lang === "ar";
+  const infoLinks = [
+    { to: "/about", label: t("about"), icon: Info },
+    { to: "/privacy", label: t("privacy"), icon: ShieldCheck },
+    { to: "/terms", label: t("terms"), icon: FileText },
+    { to: "/contact", label: t("contact"), icon: Mail },
+    { to: "/support", label: t("support"), icon: LifeBuoy },
+  ] as const;
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState("");
 
@@ -107,20 +117,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Menu className="size-5" />
               </Button>
             </SheetTrigger>
-            <SheetContent side={lang === "ar" ? "right" : "left"} className="w-80 p-0">
-              <SheetHeader className="border-b p-5">
-                <SheetTitle className="flex items-center gap-2">
-                  <LogoMark size={36} />
+            <SheetContent side={lang === "ar" ? "right" : "left"} dir={ar ? "rtl" : "ltr"} aria-describedby={undefined} className="flex h-dvh w-80 max-w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden p-0">
+              <SheetHeader className="shrink-0 border-b py-5 ps-5 pe-16">
+                <SheetTitle className="flex min-w-0 items-center gap-2 text-start text-base">
+                  <span className="shrink-0"><LogoMark size={36} /></span>
                   {t("appName")}
                 </SheetTitle>
               </SheetHeader>
-              <nav className="flex flex-col gap-1 p-3">
+              <nav aria-label={t("menu")} className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain p-3">
+                <Link to="/" onClick={() => setMenuOpen(false)} activeOptions={{ exact: true }} activeProps={{ className: "bg-accent text-primary" }} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold hover:bg-accent"><Home className="size-4 text-primary" />{t("home")}</Link>
                 <p className="px-3 pt-2 pb-1 text-xs font-semibold text-muted-foreground">{t("tools")}</p>
                 {toolLinks.map((l) => (
                   <Link
                     key={l.tool}
                     to="/explore/$tool"
                     params={{ tool: l.tool }}
+                    activeProps={{ className: "bg-accent text-primary" }}
                     onClick={() => setMenuOpen(false)}
                     className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-accent"
                   >
@@ -146,55 +158,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     {l.label}
                   </Link>
                 ))}
-                {user ? (
-                  <button
-                    onClick={signOut}
-                    className="mt-2 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-destructive hover:bg-accent"
-                  >
-                    <LogOut className="size-4" />
-                    {t("signOut")}
-                  </button>
-                ) : (
-                  <>
-                    <p className="px-3 pt-4 pb-1 text-xs font-semibold text-muted-foreground">{t("signIn")}</p>
-                    <Link
-                      to="/auth"
-                      onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-3 rounded-xl bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-90"
-                    >
-                      <LogIn className="size-4" />
-                      {t("signIn")}
-                      <Badge variant="secondary" className="ms-auto text-[10px]">{t("account")}</Badge>
-                    </Link>
-                    <Link
-                      to="/auth"
-                      onClick={() => setMenuOpen(false)}
-                      className="mt-1.5 flex items-center gap-3 rounded-xl border border-primary/40 px-3 py-2.5 text-sm font-semibold text-primary transition hover:bg-accent"
-                    >
-                      <UserPlus className="size-4" />
-                      {t("signUp")}
-                      <Badge className="ms-auto text-[10px]">{ar ? "مجاني" : "Free"}</Badge>
-                    </Link>
-                  </>
-                )}
-
                 <p className="px-3 pt-4 pb-1 text-xs font-semibold text-muted-foreground">{t("about")}</p>
-                {[
-                  { to: "/about", label: t("about"), icon: Info },
-                  { to: "/support", label: t("support"), icon: LifeBuoy },
-                  { to: "/contact", label: t("contact"), icon: Mail },
-                ].map((l) => (
+                {infoLinks.map((l) => (
                   <Link
                     key={l.to}
                     to={l.to}
                     onClick={() => setMenuOpen(false)}
-                    className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-accent"
+                    activeProps={{ className: "bg-accent border-primary/50 text-primary" }}
+                    className="mb-1 flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2.5 text-sm font-medium hover:border-primary/50 hover:bg-accent"
                   >
                     <l.icon className="size-4 text-primary" />
                     {l.label}
                   </Link>
                 ))}
               </nav>
+              <div data-account-footer className="bar-gradient shrink-0 space-y-3 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+                {user ? <>
+                  <Link to="/account" onClick={() => setMenuOpen(false)} className="flex min-w-0 items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-ring">
+                    {avatarUrl ? <img src={avatarUrl} alt={profile?.full_name || t("account")} className="size-11 shrink-0 rounded-full object-cover ring-2 ring-primary/30" /> : <UserRound className="size-10 shrink-0 rounded-full border p-2 text-primary" />}
+                    <span className="min-w-0"><span className="block truncate text-sm font-bold">{profile?.full_name || profile?.username || t("account")}</span><span dir="ltr" className="block truncate text-xs text-muted-foreground">{user.email}</span><span className="text-[11px] text-primary">{isAdmin ? (ar ? "مشرف المنصة" : "Administrator") : t("account")}</span></span>
+                  </Link>
+                  <Button variant="outline" className="w-full text-destructive" onClick={signOut}><LogOut className="size-4" />{t("signOut")}</Button>
+                </> : <div className="grid grid-cols-2 gap-2">
+                  <Button asChild><Link to="/auth" onClick={() => setMenuOpen(false)}><LogIn className="size-4" />{t("signIn")}</Link></Button>
+                  <Button variant="outline" asChild><Link to="/auth" onClick={() => setMenuOpen(false)}><UserPlus className="size-4" />{t("signUp")}</Link></Button>
+                </div>}
+              </div>
             </SheetContent>
 
           </Sheet>
@@ -279,15 +268,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <footer className="border-t border-border/70 bg-background/70 px-4 pt-5 pb-24 text-center text-xs text-muted-foreground md:pb-5">
         <nav className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-x-4 gap-y-2">
-          {[
-            { to: "/about", label: t("about") },
-            { to: "/support", label: t("support") },
-            { to: "/contact", label: t("contact") },
-            { to: "/privacy", label: t("privacy") },
-            { to: "/terms", label: t("terms") },
-          ].map((l) => (
-            <Link key={l.to} to={l.to} className="font-medium transition-colors hover:text-primary">
-              {l.label}
+          {infoLinks.map((l) => (
+            <Link key={l.to} to={l.to} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 font-medium transition-colors hover:border-primary/50 hover:bg-accent hover:text-primary">
+              <l.icon className="size-3.5 text-primary" />{l.label}
             </Link>
           ))}
         </nav>

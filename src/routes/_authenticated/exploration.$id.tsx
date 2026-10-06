@@ -15,6 +15,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { summarizeFieldNotesFn } from "@/lib/ai-notes.functions";
 import { exportRowsXlsx } from "@/lib/xlsx-export";
 import { earthWebUrl } from "@/lib/earth";
+import { FallbackAdvisor } from "@/components/FallbackAdvisor";
+import { Mountain } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/exploration/$id")({
   head: () => ({
@@ -228,6 +230,15 @@ function ExplorationPage() {
             </CardContent>
           </Card>
 
+          <FallbackAdvisor
+            explorationId={id}
+            ar={ar}
+            failedTasks={[
+              ...result.sources.filter((s) => s.status === "unavailable").map((s) => s.name),
+              ...(result.events ?? []).filter((e) => e.status === "failed" || e.status === "fallback").map((e) => (ar ? e.messageAr : e.messageEn).slice(0, 60)),
+            ].slice(0, 8)}
+          />
+
           <div className="grid gap-3 sm:grid-cols-2">
             <Button size="lg" onClick={refresh} disabled={refreshing || !row}>
               {refreshing ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
@@ -239,6 +250,13 @@ function ExplorationPage() {
                 {ar ? "عرض الخريطة التفاعلية" : "Open interactive map"}
               </Button>
             </Link>
+            <Link to="/map3d/$id" params={{ id }} className="sm:col-span-2">
+              <Button size="lg" variant="outline" className="w-full">
+                <Mountain className="size-4" />
+                {ar ? "خريطة ثلاثية الأبعاد وتصديرها" : "3D terrain map & export"}
+              </Button>
+            </Link>
+
             <Button size="lg" variant="secondary" onClick={() => exportFile("docx")} disabled={exporting}>
               {exporting ? <Loader2 className="size-4 animate-spin" /> : <FileDown className="size-4" />}
               DOCX

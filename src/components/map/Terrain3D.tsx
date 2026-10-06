@@ -33,7 +33,7 @@ export default function Terrain3D({ center, radiusKm, points, name, ar }: { cent
   useEffect(() => {
     let dead = false;
     (async () => {
-      const ml = (await import("maplibre-gl")).default;
+      const ml = await import("maplibre-gl");
       if (dead || !el.current) return;
       const m = new ml.Map({
         container: el.current,
@@ -72,7 +72,7 @@ export default function Terrain3D({ center, radiusKm, points, name, ar }: { cent
           source: "pts",
           paint: { "circle-radius": 8, "circle-color": ["interpolate", ["linear"], ["get", "score"], 0, "#22c55e", 0.5, "#eab308", 1, "#ef4444"], "circle-stroke-color": "#fff", "circle-stroke-width": 2 },
         });
-        m.on("click", "pts", (e) => {
+        m.on("click", "pts", (e: import("maplibre-gl").MapLayerMouseEvent) => {
           const f = e.features?.[0];
           if (!f) return;
           new ml.Popup().setLngLat(e.lngLat).setText(String(f.properties?.["label"] ?? "")).addTo(m);

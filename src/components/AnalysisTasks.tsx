@@ -17,7 +17,7 @@ const HINTS: Record<string, { ar: string; en: string }> = {
   nearby: { ar: "بديل: خوادم Overpass البديلة بطلبات أصغر لكل فئة؛ أعد المحاولة بعد دقيقة.", en: "Alternative: backup Overpass servers with smaller per-category queries; retry in a minute." },
 };
 
-export function AnalysisTasks({ tasks, onRetry }: { tasks: Task[]; onRetry?: () => void }) {
+export function AnalysisTasks({ tasks, onRetry }: { tasks: Task[]; onRetry?: (() => void) | undefined }) {
   const t = useT();
   const { lang } = useI18n();
   const done = tasks.filter((x) => x.status === "done" || x.status === "fallback").length;

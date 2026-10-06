@@ -324,7 +324,7 @@ function ExplorePage() {
           </CardContent>
         </Card>
 
-        {tasks.length ? <AnalysisTasks tasks={tasks} /> : null}
+        {tasks.length ? <AnalysisTasks tasks={tasks} onRetry={busy ? undefined : run} /> : null}
 
 
 

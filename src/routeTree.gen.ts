@@ -27,6 +27,7 @@ import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as AuthenticatedExplorationIdRouteImport } from './routes/_authenticated/exploration.$id'
 import { Route as AuthenticatedExploreToolRouteImport } from './routes/_authenticated/explore.$tool'
 import { Route as AuthenticatedMapIdRouteImport } from './routes/_authenticated/map.$id'
+import { Route as AuthenticatedMap3dIdRouteImport } from './routes/_authenticated/map3d.$id'
 import { Route as AuthenticatedTeamsIdRouteImport } from './routes/_authenticated/teams.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -120,6 +121,11 @@ const AuthenticatedMapIdRoute = AuthenticatedMapIdRouteImport.update({
   path: '/map/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedMap3dIdRoute = AuthenticatedMap3dIdRouteImport.update({
+  id: '/map3d/$id',
+  path: '/map3d/$id',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedTeamsIdRoute = AuthenticatedTeamsIdRouteImport.update({
   id: '/$id',
   path: '/$id',
@@ -144,6 +150,7 @@ export interface FileRoutesByFullPath {
   '/exploration/$id': typeof AuthenticatedExplorationIdRoute
   '/explore/$tool': typeof AuthenticatedExploreToolRoute
   '/map/$id': typeof AuthenticatedMapIdRoute
+  '/map3d/$id': typeof AuthenticatedMap3dIdRoute
   '/teams/$id': typeof AuthenticatedTeamsIdRoute
 }
 export interface FileRoutesByTo {
@@ -164,6 +171,7 @@ export interface FileRoutesByTo {
   '/exploration/$id': typeof AuthenticatedExplorationIdRoute
   '/explore/$tool': typeof AuthenticatedExploreToolRoute
   '/map/$id': typeof AuthenticatedMapIdRoute
+  '/map3d/$id': typeof AuthenticatedMap3dIdRoute
   '/teams/$id': typeof AuthenticatedTeamsIdRoute
 }
 export interface FileRoutesById {
@@ -186,6 +194,7 @@ export interface FileRoutesById {
   '/_authenticated/exploration/$id': typeof AuthenticatedExplorationIdRoute
   '/_authenticated/explore/$tool': typeof AuthenticatedExploreToolRoute
   '/_authenticated/map/$id': typeof AuthenticatedMapIdRoute
+  '/_authenticated/map3d/$id': typeof AuthenticatedMap3dIdRoute
   '/_authenticated/teams/$id': typeof AuthenticatedTeamsIdRoute
 }
 export interface FileRouteTypes {
@@ -208,6 +217,7 @@ export interface FileRouteTypes {
     | '/exploration/$id'
     | '/explore/$tool'
     | '/map/$id'
+    | '/map3d/$id'
     | '/teams/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -228,6 +238,7 @@ export interface FileRouteTypes {
     | '/exploration/$id'
     | '/explore/$tool'
     | '/map/$id'
+    | '/map3d/$id'
     | '/teams/$id'
   id:
     | '__root__'
@@ -249,6 +260,7 @@ export interface FileRouteTypes {
     | '/_authenticated/exploration/$id'
     | '/_authenticated/explore/$tool'
     | '/_authenticated/map/$id'
+    | '/_authenticated/map3d/$id'
     | '/_authenticated/teams/$id'
   fileRoutesById: FileRoutesById
 }
@@ -393,6 +405,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMapIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/map3d/$id': {
+      id: '/_authenticated/map3d/$id'
+      path: '/map3d/$id'
+      fullPath: '/map3d/$id'
+      preLoaderRoute: typeof AuthenticatedMap3dIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/teams/$id': {
       id: '/_authenticated/teams/$id'
       path: '/$id'
@@ -423,6 +442,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedExplorationIdRoute: typeof AuthenticatedExplorationIdRoute
   AuthenticatedExploreToolRoute: typeof AuthenticatedExploreToolRoute
   AuthenticatedMapIdRoute: typeof AuthenticatedMapIdRoute
+  AuthenticatedMap3dIdRoute: typeof AuthenticatedMap3dIdRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -434,6 +454,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedExplorationIdRoute: AuthenticatedExplorationIdRoute,
   AuthenticatedExploreToolRoute: AuthenticatedExploreToolRoute,
   AuthenticatedMapIdRoute: AuthenticatedMapIdRoute,
+  AuthenticatedMap3dIdRoute: AuthenticatedMap3dIdRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

@@ -176,8 +176,16 @@
   h2,
   h3 {
     font-family: var(--font-display);
-    letter-spacing: -0.01em;
+    letter-spacing: 0;
   }
+
+  body { overflow-wrap: anywhere; }
+  main, main :where(section, article, nav, form, fieldset, [role="tabpanel"]) { min-width: 0; max-width: 100%; }
+  img, video, canvas { max-width: 100%; }
+  pre { max-width: 100%; overflow-x: auto; white-space: pre-wrap; }
+  [data-slot="tabs-list"] { height: auto; min-height: 2.25rem; flex-wrap: wrap; }
+  [data-slot="tabs-trigger"] { min-width: 0; white-space: normal; }
+  [data-slot="button"] { max-width: 100%; white-space: normal; height: auto; min-height: 2.25rem; }
 }
 
 @utility surface-sky {

@@ -107,7 +107,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   ];
 
   return (
-    <div className="flex min-h-dvh flex-col surface-sky">
+    <div className="flex min-h-dvh min-w-0 flex-col surface-sky">
       {/* Fixed top bar */}
       <header className="bar-gradient fixed inset-x-0 top-0 z-40 border-b border-border/70 pt-[env(safe-area-inset-top)] shadow-sm backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-1 px-2 sm:gap-2 sm:px-5">
@@ -188,7 +188,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           </Sheet>
 
-          <Link to="/" className="flex min-w-0 items-center gap-2">
+          <Link to="/" className="flex min-w-0 flex-1 items-center gap-2 md:flex-none">
             <LogoMark size={36} />
             <span className="flex min-w-0 flex-col leading-tight">
               <span className="truncate text-sm font-extrabold sm:text-base">{t("appName")}</span>
@@ -213,7 +213,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          <div className="ms-auto flex items-center gap-0.5">
+          <div className="ms-auto flex shrink-0 items-center gap-0.5">
             <Button variant="ghost" size="icon" aria-label={t("share")} onClick={share} className="hidden min-[400px]:inline-flex">
               <Share2 className="size-5" />
             </Button>
@@ -240,7 +240,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-3 pt-[calc(5rem+env(safe-area-inset-top))] pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-5 md:pb-16">{children}</main>
+      <main className="mx-auto min-w-0 w-full max-w-7xl flex-1 px-3 pt-[calc(5rem+env(safe-area-inset-top))] pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-5 md:pb-16">{children}</main>
 
       <PwaInstallButton />
 
@@ -325,7 +325,7 @@ function NotificationsBell() {
           ) : null}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-0">
+      <PopoverContent align="end" className="w-80 max-w-[calc(100vw-1rem)] p-0">
         <p className="border-b px-4 py-3 text-sm font-semibold">{t("notifications")}</p>
         <div className="max-h-72 overflow-auto">
           {items.length === 0 ? (

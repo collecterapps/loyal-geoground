@@ -5,6 +5,7 @@ import { ResultView } from "@/components/ResultView";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import type { AnalysisResult } from "@/lib/geo/types";
+import { parseAnalysisResult } from "@/lib/geo/result-schema";
 import { runSurveyFn } from "@/lib/geo.functions";
 import { buildExplorationDocx, buildExplorationXlsx, downloadBlob } from "@/lib/report";
 import { useI18n, useT } from "@/lib/i18n";
@@ -81,11 +82,14 @@ function ExplorationPage() {
       .from("exploration_results")
       .select("data")
       .eq("exploration_id", id)
-      .neq("kind", "layers")
+      .in("kind", ["groundwater", "minerals", "energy", "archaeology", "caves", "leaks"])
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle()
-      .then(({ data }) => setResult((data?.data ?? null) as AnalysisResult | null));
+      .then(({ data, error }) => {
+        setResult(parseAnalysisResult(data?.data));
+        if (error) toast.error(error.message);
+      });
   }, [id]);
 
   const exportFile = async (kind: "docx" | "xlsx") => {

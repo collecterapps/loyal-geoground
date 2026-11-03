@@ -1,4 +1,5 @@
-import { CheckCircle2, CircleDashed, Loader2, TriangleAlert, XCircle } from "lucide-react";
+import { CheckCircle2, CircleDashed, Copy, Loader2, TriangleAlert, XCircle } from "lucide-react";
+import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { useI18n, useT } from "@/lib/i18n";
@@ -9,9 +10,9 @@ export type TaskStatus = "pending" | "running" | "done" | "failed" | "fallback";
 export type Task = { key: string; label: string; status: TaskStatus; detail?: string | undefined };
 
 const HINTS: Record<string, { ar: string; en: string }> = {
-  dem: { ar: "بديل: Copernicus GLO-30 ← SRTM ← ASTER GDEM عبر Open-Elevation؛ أعد التشغيل أو قلّل نصف القطر.", en: "Alternative: Copernicus GLO-30 → SRTM → ASTER GDEM via Open-Elevation; re-run or reduce the radius." },
-  climate: { ar: "بديل: أرشيف ERA5 عبر Open-Meteo، ثم سجلات CHIRPS/NASA POWER للأمطار؛ النتيجة تُحسب بدون المناخ بثقة أقل.", en: "Alternative: ERA5 via Open-Meteo, then CHIRPS/NASA POWER rainfall; results are computed without climate at lower confidence." },
-  spectral: { ar: "بديل: Sentinel-2 L2A المفتوح عبر Planetary Computer ثم Landsat 8/9؛ وسّع فترة البحث أو اختر غطاء سحب أقل.", en: "Alternative: open Sentinel-2 L2A via Planetary Computer, then Landsat 8/9; widen the date window or lower cloud cover." },
+  dem: { ar: "أعد المحاولة عبر مصادر الارتفاع المتاحة، أو قلّل نصف القطر؛ لا تُستبدل القياسات المفقودة بقياسات مختلقة.", en: "Retry available elevation sources or reduce the radius; missing measurements are not fabricated." },
+  climate: { ar: "أعد المحاولة عبر أرشيف Open-Meteo؛ إذا تعذر المصدر، تُستبعد بيانات المناخ ويُوضَّح النقص.", en: "Retry the Open-Meteo archive; unavailable climate observations are excluded and reported." },
+  spectral: { ar: "بديل متصل: Sentinel-2 المفتوح عبر Planetary Computer عند تعذر Sentinel Hub؛ قد تغيب المشاهد بسبب السحب أو تغطية الأرشيف.", en: "Connected fallback: open Sentinel-2 via Planetary Computer when Sentinel Hub fails; cloud cover or archive coverage may prevent imagery." },
   indices: { ar: "تُشتق المؤشرات من المصادر المتاحة فقط؛ المؤشرات غير المتاحة تُستبعد وتنخفض الثقة.", en: "Indices use available sources only; missing ones are excluded and confidence drops." },
   targets: { ar: "بديل: ترتيب النطاقات حسب التضاريس والتصريف فقط؛ أكّدها ميدانياً.", en: "Alternative: rank zones by terrain and drainage only; confirm in the field." },
   nearby: { ar: "بديل: خوادم Overpass البديلة بطلبات أصغر لكل فئة؛ أعد المحاولة بعد دقيقة.", en: "Alternative: backup Overpass servers with smaller per-category queries; retry in a minute." },
@@ -43,7 +44,7 @@ export function AnalysisTasks({ tasks, onRetry }: { tasks: Task[]; onRetry?: (()
               ) : task.status === "done" ? (
                 <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" />
               ) : task.status === "fallback" ? (
-                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-500" />
+                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" />
               ) : task.status === "failed" ? (
                 <XCircle className="mt-0.5 size-4 shrink-0 text-destructive" />
               ) : (
@@ -53,14 +54,15 @@ export function AnalysisTasks({ tasks, onRetry }: { tasks: Task[]; onRetry?: (()
                 <p className="text-sm font-medium">{task.label}</p>
                 {task.detail ? <p className="mt-0.5 break-words text-xs text-muted-foreground">{task.detail}</p> : null}
                 {(task.status === "failed" || task.status === "fallback") && HINTS[task.key] ? (
-                  <p className="mt-1 text-xs font-medium text-amber-600">{HINTS[task.key]![lang === "ar" ? "ar" : "en"]}</p>
+                  <p className="mt-1 text-xs font-medium text-warning">{HINTS[task.key]?.[lang === "ar" ? "ar" : "en"]}</p>
                 ) : null}
+                {task.status === "failed" || task.status === "fallback" ? <Button size="sm" variant="ghost" aria-label={lang === "ar" ? "نسخ سبب التعثر" : "Copy failure reason"} onClick={async () => { try { await navigator.clipboard.writeText(`${task.label}\n${task.detail ?? ""}\n${HINTS[task.key]?.[lang === "ar" ? "ar" : "en"] ?? ""}`); toast.success(lang === "ar" ? "تم النسخ" : "Copied"); } catch { toast.error(lang === "ar" ? "تعذر النسخ" : "Could not copy"); } }}><Copy className="size-3" /></Button> : null}
               </div>
               <span
                 className={cn(
                   "shrink-0 text-[11px] font-semibold",
                   task.status === "failed" && "text-destructive",
-                  task.status === "fallback" && "text-amber-600",
+                  task.status === "fallback" && "text-warning",
                   (task.status === "done" || task.status === "running") && "text-primary",
                   task.status === "pending" && "text-muted-foreground",
                 )}

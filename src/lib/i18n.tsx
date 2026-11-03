@@ -86,7 +86,7 @@ export const dict: Dict = {
 
   newExploration: { ar: "عملية استكشاف جديدة", en: "New exploration" },
   locationName: { ar: "اسم المنطقة / العنوان", en: "Area name / address" },
-  searchPlaceholder: { ar: "مثال: تعز، الصوالحة، اليمن", en: "e.g. Taiz, Al Sawalha, Yemen" },
+  searchPlaceholder: { ar: "مثال: الصوالحة، لحج، اليمن", en: "e.g. Al Sawalha, Lahj, Yemen" },
   latitude: { ar: "خط العرض", en: "Latitude" },
   longitude: { ar: "خط الطول", en: "Longitude" },
   radius: { ar: "نطاق المسح (كم)", en: "Survey radius (km)" },

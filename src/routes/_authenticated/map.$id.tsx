@@ -12,6 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useI18n, useT } from "@/lib/i18n";
 import { MAP_LAYERS, LABELS_LAYER, CONFIDENCE_THRESHOLDS } from "@/lib/map-layers";
 import type { AnalysisResult } from "@/lib/geo/types";
+import { parseAnalysisResult } from "@/lib/geo/result-schema";
 import { toast } from "sonner";
 import { Save, ExternalLink } from "lucide-react";
 
@@ -71,12 +72,12 @@ function MapPage() {
       .from("exploration_results")
       .select("data")
       .eq("exploration_id", id)
-      .neq("kind", "layers")
+      .in("kind", ["groundwater", "minerals", "energy", "archaeology", "caves", "leaks"])
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle()
       .then(({ data }) => {
-        const r = data?.data as AnalysisResult | null;
+        const r = parseAnalysisResult(data?.data);
         setTargets(r?.targets ?? []);
       });
   }, [id, isNew]);

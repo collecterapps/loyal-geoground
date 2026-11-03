@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useI18n } from "@/lib/i18n";
 import { sendTeamInviteEmailFn } from "@/lib/teams.functions";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Copy, FileText, Loader2, Mail, Paperclip, Send, Trash2, UserMinus } from "lucide-react";
 
@@ -45,6 +46,7 @@ function TeamPage() {
   const ar = lang === "ar";
   const { user, isAdmin } = useAuth();
   const navigate = useNavigate();
+  const sendInviteEmail = useServerFn(sendTeamInviteEmailFn);
   const [team, setTeam] = useState<{ name: string; description: string | null; kind: string } | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -104,7 +106,7 @@ function TeamPage() {
 
   // Signed URLs for attachments
   useEffect(() => {
-    const missing = msgs.filter((m) => m.attachment_path && !urls[m.attachment_path]).map((m) => m.attachment_path!);
+    const missing = msgs.flatMap((m) => m.attachment_path && !urls[m.attachment_path] ? [m.attachment_path] : []);
     if (!missing.length) return;
     supabase.storage
       .from("team-files")
@@ -117,10 +119,10 @@ function TeamPage() {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [msgs]);
 
-  useEffect(() => endRef.current?.scrollIntoView({ behavior: "smooth" }), [msgs.length]);
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [msgs.length]);
 
   const send = async (file?: File) => {
-    if (!user || (!text.trim() && !file)) return;
+    if (sending || !user || (!text.trim() && !file)) return;
     setSending(true);
     try {
       let attachment: Pick<Msg, "attachment_path" | "attachment_name" | "attachment_type"> = {
@@ -145,7 +147,8 @@ function TeamPage() {
       setMsgs((prev) => (prev.some((m) => m.id === data.id) ? prev : [...prev, data as Msg]));
       setText("");
     } catch (e) {
-      toast.error((e as Error).message.slice(0, 200));
+      const message = e instanceof Error ? e.message : typeof e === "object" && e !== null && "message" in e ? String(e.message) : ar ? "تعذر إرسال الرسالة؛ حاول مجدداً." : "Message could not be sent; try again.";
+      toast.error(message.slice(0, 200));
     } finally {
       setSending(false);
     }
@@ -173,7 +176,7 @@ function TeamPage() {
     await navigator.clipboard.writeText(link).catch(() => undefined);
     if (emailIt && email) {
       try {
-        await sendTeamInviteEmailFn({ data: { teamId: id, email, link, teamName: team?.name ?? "" } });
+        await sendInviteEmail({ data: { teamId: id, email, link, teamName: team?.name ?? "" } });
         toast.success(ar ? "تم إرسال الدعوة بالبريد ونسخ الرابط" : "Invite emailed and link copied");
       } catch {
         toast.warning(ar ? "تعذر الإرسال التلقائي، سيُفتح بريدك لإرسالها." : "Auto-send failed; opening your mail app.");
@@ -243,7 +246,7 @@ function TeamPage() {
                   const url = m.attachment_path ? urls[m.attachment_path] : undefined;
                   return (
                     <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-                      <div className={`group max-w-[85%] rounded-2xl border px-3 py-2 text-sm ${mine ? "bg-primary/10" : "bg-card"}`}>
+                      <div className={`group min-w-0 max-w-[85%] rounded-lg border px-3 py-2 text-sm ${mine ? "bg-primary/10" : "bg-card"}`}>
                         <p className="text-[11px] font-semibold text-primary">{nameOf(m.user_id)}</p>
                         {m.body ? <p className="whitespace-pre-wrap break-words">{m.body}</p> : null}
                         {m.attachment_path ? (
@@ -261,9 +264,9 @@ function TeamPage() {
                         <div className="mt-1 flex items-center justify-between gap-2">
                           <span className="text-[10px] text-muted-foreground">{new Date(m.created_at).toLocaleString(ar ? "ar" : "en")}</span>
                           {mine || teamAdmin ? (
-                            <button onClick={() => delMsg(m)} className="opacity-0 group-hover:opacity-100" aria-label="delete">
+                            <Button variant="ghost" size="icon" onClick={() => delMsg(m)} aria-label={ar ? "حذف الرسالة" : "Delete message"}>
                               <Trash2 className="size-3 text-destructive" />
-                            </button>
+                            </Button>
                           ) : null}
                         </div>
                       </div>
@@ -272,7 +275,7 @@ function TeamPage() {
                 })}
                 <div ref={endRef} />
               </div>
-              <div className="flex items-end gap-2 border-t p-3">
+              <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-2 border-t p-3">
                 <input
                   ref={fileRef}
                   type="file"
@@ -289,7 +292,7 @@ function TeamPage() {
                 </Button>
                 <Textarea
                   rows={1}
-                  className="min-h-9"
+                  className="min-h-9 min-w-0"
                   value={text}
                   placeholder={ar ? "اكتب رسالة أو ملاحظة ميدانية..." : "Write a message or field note..."}
                   onChange={(e) => setText(e.target.value)}
@@ -378,11 +381,9 @@ function TeamPage() {
                           <a href={`https://wa.me/?text=${encodeURIComponent(msgText(link))}`} target="_blank" rel="noreferrer"><Button size="sm" variant="outline">WhatsApp</Button></a>
                           <a href={`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(msgText(""))}`} target="_blank" rel="noreferrer"><Button size="sm" variant="outline">Telegram</Button></a>
                           <a href={mailtoFor(i.email ?? "", link)}><Button size="sm" variant="outline">Email</Button></a>
-                          {"share" in navigator ? (
-                            <Button size="sm" variant="outline" onClick={() => navigator.share({ title: team?.name ?? "Loyal GeoGround", text: msgText(link) }).catch(() => undefined)}>
+                          <Button size="sm" variant="outline" onClick={() => { if (navigator.share) void navigator.share({ title: team?.name ?? "Loyal GeoGround", text: msgText(link) }).catch(() => undefined); else void navigator.clipboard.writeText(link); }}>
                               {ar ? "مشاركة" : "Share"}
-                            </Button>
-                          ) : null}
+                          </Button>
                           <Button size="sm" variant="ghost" onClick={async () => { await supabase.from("team_invites").delete().eq("id", i.id); void loadInvites(); }}>
                             <Trash2 className="size-3 text-destructive" />
                           </Button>

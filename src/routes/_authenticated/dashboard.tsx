@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { adminDirectoryFn } from "@/lib/admin.functions";
 import { UserManager } from "@/components/admin/UserManager";
+import { RecordsTab } from "@/components/admin/RecordsTab";
 import { sentinelStatusFn, saveSentinelKeysFn } from "@/lib/settings.functions";
 import { useI18n, useT } from "@/lib/i18n";
 import { toast } from "sonner";
@@ -186,7 +187,12 @@ function DashboardPage() {
           <TabsTrigger value="sentinel">{t("sentinelKeys")}</TabsTrigger>
           <TabsTrigger value="social">{t("socialLinks")}</TabsTrigger>
           <TabsTrigger value="seo">{t("seo")}</TabsTrigger>
+          <TabsTrigger value="explorations">{ar ? "استكشافات المستخدمين" : "All explorations"}</TabsTrigger>
+          <TabsTrigger value="activity">{ar ? "سجل العمليات" : "Activity log"}</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="explorations"><RecordsTab kind="explorations" ar={ar} /></TabsContent>
+        <TabsContent value="activity"><RecordsTab kind="activity" ar={ar} /></TabsContent>
 
         <TabsContent value="users">
           <UserManager users={users} roles={roles} ar={ar} reload={() => void loadDirectory()} />

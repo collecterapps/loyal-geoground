@@ -16,6 +16,6 @@
 - [ ] Live analysis: real derived tasks, explicit per-source alternatives, accurate progress and uncertainty
 - [ ] Search/social/browser information for every tool with public discoverable pages and private records excluded
 - [ ] Engineer notes and AI summaries; report previews before DOCX/XLSX downloads
-- [ ] Admin explorations and activity log: date/email filters and Excel exports
+- [x] Admin explorations and activity log: date/email filters and Excel exports
 - [ ] Space reconnaissance screen and linked/new candidate surveys
 - [ ] Verify central authenticated workflows and navigation in Arabic/English

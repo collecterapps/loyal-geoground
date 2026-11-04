@@ -13,7 +13,7 @@ import { useI18n } from "@/lib/i18n";
 import { sendTeamInviteEmailFn } from "@/lib/teams.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Copy, FileText, Loader2, Mail, Paperclip, Send, Trash2, UserMinus } from "lucide-react";
+import { Copy, Download, FileText, Loader2, Mail, Paperclip, Send, Trash2, UserMinus } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/teams/$id")({
   head: () => ({

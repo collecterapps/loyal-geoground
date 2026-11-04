@@ -96,7 +96,7 @@ export function UserManager({ users, roles, ar, reload }: { users: U[]; roles: R
           </div>
           <div className="flex flex-wrap gap-4">
             {ALL.map((r) => (
-              <label key={r} className="flex items-center gap-2 text-sm">
+              <label key={r} className="flex items-center gap-2 whitespace-nowrap text-xs">
                 <Checkbox
                   checked={form.roles.includes(r)}
                   onCheckedChange={(v) =>
@@ -107,7 +107,7 @@ export function UserManager({ users, roles, ar, reload }: { users: U[]; roles: R
               </label>
             ))}
           </div>
-          <Button onClick={create} disabled={busy || !form.email || form.password.length < 8 || !form.roles.length}>
+          <Button size="sm" className="whitespace-nowrap text-xs" onClick={create} disabled={busy || !form.email || form.password.length < 8 || !form.roles.length}>
             {busy ? <Loader2 className="size-4 animate-spin" /> : <UserPlus className="size-4" />}
             {ar ? "إنشاء الحساب" : "Create account"}
           </Button>
@@ -133,20 +133,21 @@ export function UserManager({ users, roles, ar, reload }: { users: U[]; roles: R
                   </div>
                   <div className="flex gap-1">
                     {mine.map((r) => (
-                      <Badge key={r} variant={r === "admin" ? "default" : "secondary"}>{label(r as Role)}</Badge>
+                      <Badge className="whitespace-nowrap text-[10px]" key={r} variant={r === "admin" ? "default" : "secondary"}>{label(r as Role)}</Badge>
                     ))}
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-4">
                   {ALL.filter((r) => r !== "user").map((r) => (
-                    <label key={r} className="flex items-center gap-2 text-xs">
+                    <label key={r} className="flex items-center gap-1.5 whitespace-nowrap text-[11px]">
                       <Checkbox disabled={rowBusy === u.id} checked={mine.includes(r)} onCheckedChange={(v) => toggleRole(u, r, !!v)} />
                       {label(r)}
                     </label>
                   ))}
                 </div>
-                <div className="flex gap-2">
+                <div className="flex items-center gap-2">
                   <Input
+                    className="h-8 min-w-0 flex-1 text-xs"
                     dir="ltr"
                     type="text"
                     autoComplete="new-password"
@@ -154,7 +155,7 @@ export function UserManager({ users, roles, ar, reload }: { users: U[]; roles: R
                     value={pw[u.id] ?? ""}
                     onChange={(e) => setPw((x) => ({ ...x, [u.id]: e.target.value }))}
                   />
-                  <Button variant="outline" disabled={rowBusy === u.id} onClick={() => setPassword(u)}>
+                  <Button variant="outline" size="sm" className="h-8 shrink-0 whitespace-nowrap px-2.5 text-xs" disabled={rowBusy === u.id} onClick={() => setPassword(u)}>
                     {rowBusy === u.id ? <Loader2 className="size-4 animate-spin" /> : <KeyRound className="size-4" />}
                     {ar ? "تعيين" : "Set"}
                   </Button>

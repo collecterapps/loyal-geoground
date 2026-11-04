@@ -4,6 +4,7 @@
 - [ ] Map export toolbars (GeoJSON/XLSX/KMZ/CSV/XML/KML/PNG), candidate maps and report images
 - [ ] Custom exploration dataset cards with team sharing; coordinate/address file batch surveys
 - [ ] Nearby alternatives beyond congested Overpass; mapped pipelines without claiming physical leak/GPR measurements
+- [x] Faster navigation (hover preloading, cached data) and lighter map tiles; admin role controls on one line; team file send/download
 - [ ] Asset/performance optimization and honest GPR/GPS/PBF infrastructure limitations
 - [x] Contact form → Resend (save to DB + email yemenatye@gmail.com)
 - [x] Candidate targets table + Google Earth links in DOCX/XLSX, auto column widths

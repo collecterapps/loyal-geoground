@@ -31,7 +31,7 @@ export function RecordsTab({ kind, ar }: { kind: "explorations" | "activity"; ar
   const load = async () => {
     setBusy(true);
     try {
-      const r = await adminRecordsFn({ data: { kind, from: from || undefined, to: to || undefined, email: email || undefined } });
+      const r = await adminRecordsFn({ data: { kind, ...(from ? { from } : {}), ...(to ? { to } : {}), ...(email ? { email } : {}) } });
       setRows(r.rows);
     } catch (e) {
       toast.error((e as Error).message);
@@ -40,7 +40,7 @@ export function RecordsTab({ kind, ar }: { kind: "explorations" | "activity"; ar
     }
   };
 
-  const fmt = (k: string, v: string | number | null) =>
+  const fmt = (k: string, v: string | number | null | undefined) =>
     v == null ? "" : k === "created_at" ? new Date(String(v)).toLocaleString(ar ? "ar" : "en") : String(v);
 
   const exportXlsx = async () => {

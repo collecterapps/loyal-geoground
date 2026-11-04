@@ -128,7 +128,6 @@ export default function LeafletMap({
           keepBuffer={2}
           updateWhenZooming={false}
           updateWhenIdle
-          crossOrigin
         />
         {labels ? (
           <TileLayer

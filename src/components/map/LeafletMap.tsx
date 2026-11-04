@@ -125,18 +125,17 @@ export default function LeafletMap({
           url={cfg.url}
           maxNativeZoom={cfg.maxNative}
           maxZoom={21}
-          keepBuffer={4}
+          keepBuffer={2}
           updateWhenZooming={false}
-          updateWhenIdle={false}
-          detectRetina
+          updateWhenIdle
         />
         {labels ? (
           <TileLayer
             url={LABELS_LAYER.url}
             maxNativeZoom={19}
             maxZoom={21}
-            keepBuffer={4}
-            updateWhenIdle={false}
+            keepBuffer={2}
+            updateWhenIdle
             opacity={0.75}
           />
         ) : null}

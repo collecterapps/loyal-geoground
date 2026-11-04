@@ -13,7 +13,7 @@ import { useI18n } from "@/lib/i18n";
 import { sendTeamInviteEmailFn } from "@/lib/teams.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Copy, FileText, Loader2, Mail, Paperclip, Send, Trash2, UserMinus } from "lucide-react";
+import { Copy, Download, FileText, Loader2, Mail, Paperclip, Send, Trash2, UserMinus } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/teams/$id")({
   head: () => ({
@@ -134,7 +134,7 @@ function TeamPage() {
         if (file.size > 20 * 1024 * 1024) throw new Error(ar ? "الحد الأقصى 20 ميجابايت" : "Max 20 MB");
         const safe = file.name.replace(/[^\w.\-]+/g, "_").slice(-80);
         const path = `${id}/${user.id}/${Date.now()}_${safe}`;
-        const { error } = await supabase.storage.from("team-files").upload(path, file, { contentType: file.type });
+        const { error } = await supabase.storage.from("team-files").upload(path, file, { contentType: file.type || "application/octet-stream", upsert: false });
         if (error) throw error;
         attachment = { attachment_path: path, attachment_name: file.name, attachment_type: file.type || "application/octet-stream" };
       }
@@ -152,6 +152,19 @@ function TeamPage() {
     } finally {
       setSending(false);
     }
+  };
+
+  const downloadFile = async (m: Msg) => {
+    if (!m.attachment_path) return;
+    const { data, error } = await supabase.storage.from("team-files").download(m.attachment_path);
+    if (error || !data) return void toast.error(ar ? "تعذر تنزيل الملف" : "Could not download the file");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(data);
+    a.download = m.attachment_name ?? "file";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   };
 
   const delMsg = async (m: Msg) => {
@@ -255,10 +268,11 @@ function TeamPage() {
                               <img src={url} alt={m.attachment_name ?? ""} className="mt-1 max-h-64 rounded-lg" />
                             </a>
                           ) : (
-                            <a href={url} target="_blank" rel="noreferrer" download={m.attachment_name ?? undefined} className="mt-1 flex items-center gap-2 rounded-lg border bg-background p-2 text-xs underline-offset-2 hover:underline">
+                            <button type="button" onClick={() => downloadFile(m)} className="mt-1 flex w-full items-center gap-2 rounded-lg border bg-background p-2 text-start text-xs underline-offset-2 hover:underline">
                               <FileText className="size-4 text-primary" />
-                              <span className="truncate">{m.attachment_name}</span>
-                            </a>
+                              <span className="min-w-0 flex-1 truncate">{m.attachment_name}</span>
+                              <Download className="size-4 shrink-0 text-primary" />
+                            </button>
                           )
                         ) : null}
                         <div className="mt-1 flex items-center justify-between gap-2">

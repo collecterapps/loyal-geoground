@@ -15,6 +15,13 @@
       "when": 1791047318668,
       "tag": "0001_team_member_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793897817210,
+      "tag": "0002_grant_team_tables",
+      "breakpoints": true
     }
   ]
 }

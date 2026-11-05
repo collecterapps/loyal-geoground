@@ -50,7 +50,8 @@ export const adminRecordsFn = createServerFn({ method: "POST" })
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
     return {
-      rows: (rows ?? []).map((row) => { const r = row as unknown as Record<string, any>; return ( {
+      rows: (rows ?? []).map((row) => { // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const r = row as any;
         const p = people.get(r.user_id as string);
         return {
           name: p?.full_name ?? null,
@@ -64,6 +65,6 @@ export const adminRecordsFn = createServerFn({ method: "POST" })
           notes: (data.kind === "explorations" ? r.notes : r.details) as string | null,
           status: (r.status ?? null) as string | null,
         };
-      })(); }),
+      }),
     };
   });

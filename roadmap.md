@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] November 6: single-line admin tabs; safe Sentinel key save/update and validation; Sentinel-2 image search, private archive, downloads and DEM display
 - [ ] Uploaded November requests: fix team messaging/files and malformed-result navigation errors; contain long text across screens
 - [ ] Sentinel credentials securely configured and validated; historical imagery search/download/archive and accurate address lookup
 - [ ] Map export toolbars (GeoJSON/XLSX/KMZ/CSV/XML/KML/PNG), candidate maps and report images

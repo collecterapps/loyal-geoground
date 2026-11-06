@@ -14,7 +14,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { adminDirectoryFn } from "@/lib/admin.functions";
 import { UserManager } from "@/components/admin/UserManager";
 import { RecordsTab } from "@/components/admin/RecordsTab";
-import { sentinelStatusFn, saveSentinelKeysFn } from "@/lib/settings.functions";
+import { sentinelStatusFn, saveSentinelKeysFn, useProjectSentinelKeysFn } from "@/lib/settings.functions";
+import { useServerFn } from "@tanstack/react-start";
 import { useI18n, useT } from "@/lib/i18n";
 import { toast } from "sonner";
 import { Loader2, Plus, Trash2, CheckCircle2, XCircle } from "lucide-react";
@@ -27,6 +28,8 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       { property: "og:title", content: "Dashboard — Loyal GeoGround" },
       { property: "og:description", content: "Admins, Sentinel keys, social links and SEO settings." },
       { name: "robots", content: "noindex" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: DashboardPage,
@@ -50,6 +53,9 @@ function DashboardPage() {
   const [clientSecret, setClientSecret] = useState("");
   const [status, setStatus] = useState<SentinelStatus | null>(null);
   const [checking, setChecking] = useState(false);
+  const checkSentinel = useServerFn(sentinelStatusFn);
+  const saveSentinel = useServerFn(saveSentinelKeysFn);
+  const useProjectKeys = useServerFn(useProjectSentinelKeysFn);
 
   /* Social links */
   const [links, setLinks] = useState<SocialLink[]>([]);
@@ -101,7 +107,7 @@ function DashboardPage() {
   const testKeys = async () => {
     setChecking(true);
     try {
-      const s = await sentinelStatusFn();
+      const s = await checkSentinel();
       setStatus(s);
       s.valid ? toast.success(t("keysValid")) : toast.error(ar ? s.messageAr : s.message);
     } catch (e) {
@@ -118,10 +124,11 @@ function DashboardPage() {
     }
     setChecking(true);
     try {
-      const s = await saveSentinelKeysFn({ data: { clientId: clientId.trim(), clientSecret: clientSecret.trim() } });
+      const s = await saveSentinel({ data: { clientId: clientId.trim(), clientSecret: clientSecret.trim() } });
       setStatus(s);
       setClientSecret("");
-      s.valid ? toast.success(t("keysValid")) : toast.error(ar ? s.messageAr : s.message);
+      toast.success(ar ? "تم حفظ المفاتيح وتحديثها." : "Credentials saved and updated.");
+      if (!s.valid) toast.warning(ar ? s.messageAr : s.message);
     } catch (e) {
       toast.error((e as Error).message.slice(0, 180));
     } finally {
@@ -182,14 +189,16 @@ function DashboardPage() {
       <h1 className="text-2xl font-extrabold">{t("dashboard")}</h1>
 
       <Tabs defaultValue="users" className="mt-4">
-        <TabsList className="flex w-full flex-wrap justify-start gap-1">
-          <TabsTrigger value="users">{t("admins")}</TabsTrigger>
-          <TabsTrigger value="sentinel">{t("sentinelKeys")}</TabsTrigger>
-          <TabsTrigger value="social">{t("socialLinks")}</TabsTrigger>
-          <TabsTrigger value="seo">{t("seo")}</TabsTrigger>
-          <TabsTrigger value="explorations">{ar ? "استكشافات المستخدمين" : "All explorations"}</TabsTrigger>
-          <TabsTrigger value="activity">{ar ? "سجل العمليات" : "Activity log"}</TabsTrigger>
-        </TabsList>
+        <div className="max-w-full overflow-x-auto pb-2">
+          <TabsList aria-label={ar ? "أقسام لوحة التحكم" : "Dashboard sections"} className="h-11 w-max min-w-full justify-start gap-1 [&>button]:h-9 [&>button]:shrink-0 [&>button]:whitespace-nowrap [&>button]:px-3 [&>button]:text-xs [&>button]:leading-none">
+            <TabsTrigger value="users">{t("admins")}</TabsTrigger>
+            <TabsTrigger value="sentinel">{t("sentinelKeys")}</TabsTrigger>
+            <TabsTrigger value="social">{t("socialLinks")}</TabsTrigger>
+            <TabsTrigger value="seo">{t("seo")}</TabsTrigger>
+            <TabsTrigger value="explorations">{ar ? "استكشافات المستخدمين" : "All explorations"}</TabsTrigger>
+            <TabsTrigger value="activity">{ar ? "سجل العمليات" : "Activity log"}</TabsTrigger>
+          </TabsList>
+        </div>
 
         <TabsContent value="explorations"><RecordsTab kind="explorations" ar={ar} /></TabsContent>
         <TabsContent value="activity"><RecordsTab kind="activity" ar={ar} /></TabsContent>
@@ -207,12 +216,12 @@ function DashboardPage() {
                   : "Enter your Sentinel Hub / Copernicus credentials to enable Sentinel-2 processing. You can test them at any time."}
               </p>
               <div className="space-y-2">
-                <Label>{t("clientId")}</Label>
-                <Input dir="ltr" value={clientId} onChange={(e) => setClientId(e.target.value)} />
+                <Label htmlFor="sentinel-id">{t("clientId")}</Label>
+                <Input id="sentinel-id" dir="ltr" autoComplete="off" value={clientId} onChange={(e) => setClientId(e.target.value)} />
               </div>
               <div className="space-y-2">
-                <Label>{t("clientSecret")}</Label>
-                <Input dir="ltr" type="password" value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} />
+                <Label htmlFor="sentinel-secret">{t("clientSecret")}</Label>
+                <Input id="sentinel-secret" dir="ltr" type="password" autoComplete="new-password" value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} />
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button onClick={saveKeys} disabled={checking}>
@@ -223,6 +232,12 @@ function DashboardPage() {
                   {checking ? <Loader2 className="size-4 animate-spin" /> : null}
                   {t("testKeys")}
                 </Button>
+                <Button variant="outline" disabled={checking} onClick={async () => {
+                  setChecking(true);
+                  try { const s = await useProjectKeys(); setStatus(s); s.valid ? toast.success(t("keysValid")) : toast.warning(ar ? s.messageAr : s.message); }
+                  catch { toast.error(ar ? "تعذر تفعيل مفاتيح المشروع" : "Could not activate project credentials"); }
+                  finally { setChecking(false); }
+                }}>{ar ? "تفعيل مفاتيح المشروع الآمنة" : "Activate secure project credentials"}</Button>
               </div>
 
               {status ? (
@@ -240,7 +255,6 @@ function DashboardPage() {
                     <p className="font-semibold">{status.valid ? t("keysValid") : t("keysInvalid")}</p>
                     <p className="break-words text-xs text-muted-foreground">{ar ? status.messageAr : status.message}</p>
                     <p className="mt-1 text-[11px] text-muted-foreground">
-                      {status.clientIdMasked ? `Client ID: ${status.clientIdMasked} · ` : ""}
                       {status.origin} · {new Date(status.checkedAt).toLocaleString(ar ? "ar" : "en")}
                       {status.httpStatus ? ` · HTTP ${status.httpStatus}` : ""}
                     </p>

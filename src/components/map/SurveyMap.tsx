@@ -3,7 +3,7 @@ import type { Map as SpatialMap, GeoJSONSource } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Layers, Loader2, Crosshair, X, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { MAP_LAYERS, LABELS_LAYER, type BaseKey } from "@/lib/map-layers";
+import { MAP_LAYERS, LABELS_LAYER, gibsDate, type BaseKey } from "@/lib/map-layers";
 import { saveMapBlob, surveyGeoJSON, surveyKML, type SurveyPoint } from "@/lib/map-export";
 import { MapToolbar } from "./MapToolbar";
 
@@ -178,7 +178,7 @@ export default function SurveyMap({ lat, lon, radiusKm, points = [], onPick, hei
       </div>}
     </div>
     {message && <div role="alert" className="flex flex-wrap items-center gap-2 border-t bg-muted px-3 py-2 text-xs"><span className="min-w-0 flex-1">{message}</span><Button size="sm" variant="outline" onClick={() => { const m = map.current; const id = `base-${base}`; if (m?.getLayer(id)) m.removeLayer(id); if (m?.getSource(id)) m.removeSource(id); setRevision(n => n + 1); }}><RefreshCw />{ar ? "إعادة المحاولة" : "Retry"}</Button><Button size="sm" variant="outline" onClick={() => setLayersOpen(true)}>{ar ? "طبقة بديلة" : "Alternative layer"}</Button></div>}
-    {(base === "truecolor" || base === "thermal") && <p className="border-t px-3 py-1 text-xs text-muted-foreground">{ar ? cfg?.descAr : cfg?.descEn} · {ar ? "تاريخ المصدر" : "Source date"}: {cfg?.date}</p>}
+    {(base === "truecolor" || base === "thermal") && <p className="border-t px-3 py-1 text-xs text-muted-foreground">{ar ? cfg?.descAr : cfg?.descEn} · {ar ? "تاريخ المصدر" : "Source date"}: {gibsDate()}</p>}
     <MapToolbar ar={ar} ready={ready} busy={busy} terrain={terrain} exaggeration={exaggeration} onTerrain={() => setTerrain(v => !v)} onExaggeration={setExaggeration} onZoom={n => map.current?.zoomTo((map.current?.getZoom() ?? 13) + n)} onRotate={() => { const m = map.current; if (m) m.jumpTo({ bearing: (m.getBearing() + 45) % 360 }); }} onReset={() => map.current?.jumpTo({ bearing: 0 })} onExport={exportMap} />
   </div>;
 }

@@ -69,6 +69,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const ar = lang === "ar";
   const infoLinks = [
+    { to: "/features", label: ar ? "قائمة الميزات" : "Features", icon: Satellite },
     { to: "/about", label: t("about"), icon: Info },
     { to: "/privacy", label: t("privacy"), icon: ShieldCheck },
     { to: "/terms", label: t("terms"), icon: FileText },

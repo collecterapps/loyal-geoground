@@ -231,3 +231,17 @@ label,
   display: block;
   text-align: start;
 }
+
+/* Feature cards: 3D frame + animated star badge */
+@utility frame-3d {
+  position: relative;
+  border-radius: 1.25rem;
+  transform-style: preserve-3d;
+  transition: transform 0.4s ease, box-shadow 0.4s ease;
+  box-shadow: 0 1px 0 color-mix(in oklab, var(--primary) 35%, transparent) inset, 0 10px 24px -12px color-mix(in oklab, var(--primary) 45%, transparent), 0 2px 0 color-mix(in oklab, var(--primary) 25%, transparent);
+  &:hover { transform: perspective(900px) rotateX(4deg) rotateY(-4deg) translateY(-4px); }
+}
+@utility star-spin { animation: star-spin 6s linear infinite, star-pulse 2.2s ease-in-out infinite; }
+@keyframes star-spin { to { rotate: 360deg; } }
+@keyframes star-pulse { 50% { scale: 1.2; filter: drop-shadow(0 0 6px var(--primary)); } }
+@media (prefers-reduced-motion: reduce) { .star-spin { animation: none; } }

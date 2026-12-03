@@ -27,6 +27,7 @@ export type Database = {
           site: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string
@@ -62,6 +63,7 @@ export type Database = {
           sentinel_status: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           id?: boolean
           sentinel_checked_at?: string | null
@@ -91,6 +93,7 @@ export type Database = {
           subject: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -117,17 +120,18 @@ export type Database = {
         Row: {
           confidence: number | null
           created_at: string
-          data: Json
+          data: NonNullable<Json>
           exploration_id: string
           id: string
           kind: string
           summary: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           confidence?: number | null
           created_at?: string
-          data?: Json
+          data?: NonNullable<Json>
           exploration_id: string
           id?: string
           kind: string
@@ -137,7 +141,7 @@ export type Database = {
         Update: {
           confidence?: number | null
           created_at?: string
-          data?: Json
+          data?: NonNullable<Json>
           exploration_id?: string
           id?: string
           kind?: string
@@ -173,6 +177,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           country?: string | null
@@ -228,6 +233,7 @@ export type Database = {
           title: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           body?: string | null
           created_at?: string
@@ -259,6 +265,7 @@ export type Database = {
           updated_at: string
           username: string | null
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
@@ -294,6 +301,7 @@ export type Database = {
           site_title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           id?: boolean
           keywords?: string
@@ -324,6 +332,7 @@ export type Database = {
           updated_at: string
           url: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           enabled?: boolean
@@ -361,6 +370,7 @@ export type Database = {
           used_at: string | null
           used_by: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -402,6 +412,7 @@ export type Database = {
           team_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           joined_at?: string
           role?: string
@@ -435,6 +446,7 @@ export type Database = {
           team_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           attachment_name?: string | null
           attachment_path?: string | null
@@ -475,6 +487,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -502,6 +515,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string

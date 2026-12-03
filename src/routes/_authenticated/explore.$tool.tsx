@@ -59,7 +59,6 @@ function ExplorePage() {
     { key: "spectral", label: t("taskSpectral"), status: "pending" },
     { key: "indices", label: t("taskIndices"), status: "pending" },
     { key: "targets", label: t("taskTargets"), status: "pending" },
-    { key: "nearby", label: ar ? "جلب المواقع المحيطة (آبار، محاجر، طاقة، آثار، كهوف)" : "Nearby assets (wells, quarries, energy, heritage, caves)", status: "pending" },
   ];
 
   const setTask = (key: string, status: Task["status"], detail?: string) =>
@@ -125,25 +124,14 @@ function ExplorePage() {
       })) as AnalysisResult;
       timers.forEach(clearTimeout);
 
-      const src = (needle: string) => r.sources.find((s) => s.name.toLowerCase().includes(needle));
-      const dem = src("elevation");
-      const clim = src("era5");
-      const spec = src("sentinel");
-      setTask(
-        "dem",
-        dem?.detail?.includes("fallback") ? "fallback" : "done",
-        `${dem?.name ?? ""} ${dem?.detail ?? ""}`.trim(),
-      );
-      setTask("climate", clim?.status === "ok" ? "done" : "failed", clim?.detail);
-      setTask("spectral", spec?.status === "ok" ? "done" : "failed", spec?.detail);
+      // Each step's final state comes from the server's own event log, not from guessing source names.
+      for (const key of ["dem", "climate", "spectral"]) {
+        const last = [...(r.events ?? [])].reverse().find((e) => e.step === key && e.status !== "queued" && e.status !== "running");
+        if (last) setTask(key, last.status === "skipped" ? "skipped" : last.status === "fallback" ? "fallback" : last.status === "failed" ? "failed" : "done", ar ? last.messageAr : last.messageEn);
+        else setTask(key, "done");
+      }
       setTask("indices", "done", `${r.indicators.length} ${ar ? "مؤشراً" : "indicators"} · ${r.overlay.length} ${ar ? "طبقة" : "layers"}`);
       setTask("targets", "done", `${r.targets.length} ${ar ? "نطاقاً مرشحاً" : "candidate targets"}`);
-
-      setTask(
-        "nearby",
-        r.nearby?.length ? "done" : r.nearbyError ? "failed" : "done",
-        r.nearby?.length ? `${r.nearby.length} ${ar ? "موقعاً" : "features"} · ${r.nearby.filter((f) => f.inArea).length} ${ar ? "داخل النطاق" : "in area"}` : r.nearbyError ?? (ar ? "لا توجد مواقع مسجّلة" : "none recorded"),
-      );
       setResult(r);
       toast.success(ar ? "اكتمل المسح والتحليل" : "Survey completed");
     } catch (e) {

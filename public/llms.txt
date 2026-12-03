@@ -4,7 +4,8 @@
 > Satellite survey & subsurface exploration platform: groundwater, minerals, energy resources and buried structures.
 
 - Site: <https://loyal-geoground.lovable.app>
-- Owner: Eng. Kanaan Al-Salehy (المهندس كنعان الصالحي) © 2026
+- Loyal Team © 2026
+- Developed by: Eng. Kanaan Al-Salehy (المهندس كنعان الصالحي)
 - Part of: Loyal Suite / Smart System
 
 ## Exploration tools

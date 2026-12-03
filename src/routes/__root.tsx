@@ -75,7 +75,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { name: "theme-color", content: "#0ea5e9" },
-      { name: "author", content: "Eng. Kanaan Al-Salhi" },
+      { name: "author", content: "Loyal Team — Eng. Kanaan Al-Salehy" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

@@ -61,7 +61,7 @@ export type AnalysisResult = {
   events?:
     | {
         step: string;
-        status: "queued" | "running" | "done" | "fallback" | "failed";
+        status: "queued" | "running" | "done" | "fallback" | "skipped" | "failed";
         messageAr: string;
         messageEn: string;
         at: string;

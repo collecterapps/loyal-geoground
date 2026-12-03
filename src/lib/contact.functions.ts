@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { COPYRIGHT_LINE, DEVELOPER_LINE } from "@/lib/brand";
 
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/resend";
 const INBOX = "yemenatye@gmail.com";
@@ -61,7 +62,7 @@ export const sendContactEmail = createServerFn({ method: "POST" })
         <p><strong>الموضوع:</strong> ${esc(subject)}</p>
         <hr style="border:none;border-top:1px solid #E0F2FE" />
         <p style="white-space:pre-wrap">${esc(data.message)}</p>
-        <p style="font-size:12px;color:#64748b">© 2026 Loyal GeoGround</p>
+        <p dir="ltr" style="font-size:12px;color:#64748b">${COPYRIGHT_LINE}<br />${DEVELOPER_LINE}</p>
       </div>`;
 
     const errors: string[] = [];
@@ -83,7 +84,7 @@ export const sendContactEmail = createServerFn({ method: "POST" })
             <blockquote style="border-right:3px solid #0EA5E9;padding:0 12px;margin:12px 0;white-space:pre-wrap">${esc(
               data.message,
             )}</blockquote>
-            <p style="font-size:12px;color:#64748b">© 2026 Loyal GeoGround — كنعان الصالحي</p>
+            <p dir="ltr" style="font-size:12px;color:#64748b">${COPYRIGHT_LINE}<br />${DEVELOPER_LINE}</p>
           </div>`,
       });
     } catch (e) {

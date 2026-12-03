@@ -60,9 +60,9 @@ const sections = [
     ar: "الملكية الفكرية",
     en: "Intellectual property",
     bodyAr:
-      "الشعار والاسم والواجهات ونماذج التحليل ملكية للمهندس كنعان الصالحي. بيانات الأقمار الصناعية تخضع لتراخيص مزوّديها (Copernicus, NASA, USGS).",
+      "الشعار والاسم والواجهات ونماذج التحليل ملكية لفريق Loyal (Loyal Team © 2026)، وتطوير المهندس كنعان الصالحي. بيانات الأقمار الصناعية تخضع لتراخيص مزوّديها (Copernicus, NASA, USGS).",
     bodyEn:
-      "The logo, name, interfaces and analytical models belong to Eng. Kanaan Al-Salehy. Satellite data remains subject to its providers' licences (Copernicus, NASA, USGS).",
+      "The logo, name, interfaces and analytical models belong to Loyal Team (© 2026), developed by Eng. Kanaan Al-Salehy. Satellite data remains subject to its providers' licences (Copernicus, NASA, USGS).",
   },
 ];
 

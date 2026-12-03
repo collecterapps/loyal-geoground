@@ -44,6 +44,7 @@ import { useSocialLinks } from "@/hooks/useSocialLinks";
 
 import { LogoMark } from "@/components/brand/Logo";
 import { cn } from "@/lib/utils";
+import { Credit } from "@/components/Credit";
 
 const toolLinks = [
   { tool: "groundwater", key: "groundwater", icon: Droplets },
@@ -292,9 +293,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         ) : null}
 
-        <p className="mt-3">
-          © 2026 {t("developer")} — {t("appName")}
-        </p>
+        <Credit className="mt-3 text-center" />
       </footer>
 
     </div>

@@ -172,7 +172,7 @@ export function ResultView({ result, code }: { result: AnalysisResult; code?: st
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
-          {result.sources.map((s) => (
+          {result.sources.filter((s) => !/overpass/i.test(s.name)).map((s) => (
             <Badge key={s.name} variant={s.status === "ok" ? "default" : "outline"}>
               {s.name}
               {s.detail ? ` · ${s.detail}` : ""}
@@ -194,7 +194,7 @@ const NEARBY_GROUPS = [
 
 function NearbyCard({ result, ar }: { result: AnalysisResult; ar: boolean }) {
   const features = result.nearby ?? [];
-  if (!features.length && !result.nearbyError) return null;
+  if (!features.length) return null;
   return (
     <Card>
       <CardHeader className="pb-2">
@@ -204,12 +204,6 @@ function NearbyCard({ result, ar }: { result: AnalysisResult; ar: boolean }) {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        {result.nearbyError ? (
-          <p className="text-sm text-muted-foreground">
-            {ar ? "تعذّر جلب المواقع المحيطة حالياً: " : "Nearby lookup unavailable: "}
-            {result.nearbyError}
-          </p>
-        ) : null}
         {NEARBY_GROUPS.map((g) => {
           const list = features.filter((f) => f.category === g.key);
           if (!list.length) return null;

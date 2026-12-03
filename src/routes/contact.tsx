@@ -12,6 +12,7 @@ import { useI18n, useT } from "@/lib/i18n";
 import { toast } from "sonner";
 import { sendContactEmail } from "@/lib/contact.functions";
 import { Loader2, Mail, MapPin, MessageSquare, Info, CheckCircle2, AlertTriangle } from "lucide-react";
+import { Credit } from "@/components/Credit";
 
 const CONTACT_LD = {
   "@context": "https://schema.org",
@@ -175,7 +176,7 @@ function ContactPage() {
                 </p>
               </div>
             </div>
-            <p className="border-t pt-4 text-xs text-muted-foreground">© 2026 {t("developer")}</p>
+            <Credit className="border-t pt-4" />
           </CardContent>
         </Card>
       </div>

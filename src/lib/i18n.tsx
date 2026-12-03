@@ -117,7 +117,7 @@ export const dict: Dict = {
   users: { ar: "المستخدمون", en: "Users" },
   save: { ar: "حفظ", en: "Save" },
   adminOnly: { ar: "هذه الصفحة للمشرفين فقط", en: "Admins only" },
-  developer: { ar: "المهندس. كنعان الصالحي", en: "Eng. Kanaan Al-Salhi" },
+  developer: { ar: "Developed by: Eng. Kanaan Al-Salehy", en: "Developed by: Eng. Kanaan Al-Salehy" },
 
   taskList: { ar: "قائمة مهام التحليل", en: "Analysis task list" },
   taskDem: { ar: "جلب نموذج الارتفاع الرقمي (DEM)", en: "Fetch digital elevation model (DEM)" },

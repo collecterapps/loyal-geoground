@@ -1,4 +1,4 @@
-import { CheckCircle2, CircleDashed, Copy, Loader2, TriangleAlert, XCircle } from "lucide-react";
+import { CheckCircle2, CircleDashed, CircleMinus, Copy, Loader2, TriangleAlert, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -6,27 +6,25 @@ import { useI18n, useT } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-export type TaskStatus = "pending" | "running" | "done" | "failed" | "fallback";
+export type TaskStatus = "pending" | "running" | "done" | "failed" | "fallback" | "skipped";
 export type Task = { key: string; label: string; status: TaskStatus; detail?: string | undefined };
 
 const HINTS: Record<string, { ar: string; en: string }> = {
-  dem: { ar: "أعد المحاولة عبر مصادر الارتفاع المتاحة، أو قلّل نصف القطر؛ لا تُستبدل القياسات المفقودة بقياسات مختلقة.", en: "Retry available elevation sources or reduce the radius; missing measurements are not fabricated." },
-  climate: { ar: "أعد المحاولة عبر أرشيف Open-Meteo؛ إذا تعذر المصدر، تُستبعد بيانات المناخ ويُوضَّح النقص.", en: "Retry the Open-Meteo archive; unavailable climate observations are excluded and reported." },
+  dem: { ar: "جُرّبت كل مصادر الارتفاع المتاحة ثم نصف قطر أصغر؛ لا تُستبدل القياسات المفقودة بقياسات مختلقة.", en: "Every available elevation source was tried, then a smaller radius; missing measurements are never invented." },
   spectral: { ar: "بديل متصل: Sentinel-2 المفتوح عبر Planetary Computer عند تعذر Sentinel Hub؛ قد تغيب المشاهد بسبب السحب أو تغطية الأرشيف.", en: "Connected fallback: open Sentinel-2 via Planetary Computer when Sentinel Hub fails; cloud cover or archive coverage may prevent imagery." },
   indices: { ar: "تُشتق المؤشرات من المصادر المتاحة فقط؛ المؤشرات غير المتاحة تُستبعد وتنخفض الثقة.", en: "Indices use available sources only; missing ones are excluded and confidence drops." },
   targets: { ar: "بديل: ترتيب النطاقات حسب التضاريس والتصريف فقط؛ أكّدها ميدانياً.", en: "Alternative: rank zones by terrain and drainage only; confirm in the field." },
-  nearby: { ar: "بديل: خوادم Overpass البديلة بطلبات أصغر لكل فئة؛ أعد المحاولة بعد دقيقة.", en: "Alternative: backup Overpass servers with smaller per-category queries; retry in a minute." },
 };
 
 export function AnalysisTasks({ tasks, onRetry }: { tasks: Task[]; onRetry?: (() => void) | undefined }) {
   const t = useT();
   const { lang } = useI18n();
-  const done = tasks.filter((x) => x.status === "done" || x.status === "fallback").length;
+  const done = tasks.filter((x) => x.status === "done" || x.status === "fallback" || x.status === "skipped").length;
   const failed = tasks.filter((x) => x.status === "failed").length;
   const pct = Math.round(((done + failed) / Math.max(1, tasks.length)) * 100);
 
   const label = (s: TaskStatus) =>
-    s === "pending" ? t("taskPending") : s === "running" ? t("taskRunning") : s === "done" ? t("taskDone") : s === "fallback" ? t("taskFallback") : t("taskFailed");
+    s === "pending" ? t("taskPending") : s === "running" ? t("taskRunning") : s === "done" ? t("taskDone") : s === "fallback" ? t("taskFallback") : s === "skipped" ? (lang === "ar" ? "مستبعد" : "Excluded") : t("taskFailed");
 
   return (
     <Card>
@@ -45,6 +43,8 @@ export function AnalysisTasks({ tasks, onRetry }: { tasks: Task[]; onRetry?: (()
                 <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" />
               ) : task.status === "fallback" ? (
                 <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" />
+              ) : task.status === "skipped" ? (
+                <CircleMinus className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
               ) : task.status === "failed" ? (
                 <XCircle className="mt-0.5 size-4 shrink-0 text-destructive" />
               ) : (

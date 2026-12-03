@@ -238,8 +238,8 @@ function ExplorationPage() {
             explorationId={id}
             ar={ar}
             failedTasks={[
-              ...result.sources.filter((s) => s.status === "unavailable").map((s) => s.name),
-              ...(result.events ?? []).filter((e) => e.status === "failed" || e.status === "fallback").map((e) => (ar ? e.messageAr : e.messageEn).slice(0, 60)),
+              ...result.sources.filter((s) => s.status === "unavailable" && !/overpass/i.test(s.name)).map((s) => s.name),
+              ...(result.events ?? []).filter((e) => e.step !== "nearby" && (e.status === "failed" || e.status === "fallback")).map((e) => (ar ? e.messageAr : e.messageEn).slice(0, 60)),
             ].slice(0, 8)}
           />
 

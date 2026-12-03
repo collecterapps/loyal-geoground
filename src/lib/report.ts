@@ -22,6 +22,7 @@ import { MAP_LAYERS, LABELS_LAYER, CONFIDENCE_THRESHOLDS } from "@/lib/map-layer
 import logoUrl from "@/assets/logo.png";
 import { supabase } from "@/integrations/supabase/client";
 import { earthWebUrl } from "@/lib/earth";
+import { COPYRIGHT_LINE, DEVELOPER_LINE } from "@/lib/brand";
 
 /** Google Earth web view centred on a coordinate. */
 export function earthUrl(lat: number, lon: number) {
@@ -246,13 +247,14 @@ export async function buildExplorationDocx(opts: { result: AnalysisResult; code:
     }),
   ];
 
-  const eventRows = (result.events ?? []).length
+  const events = (result.events ?? []).filter((e) => e.step !== "nearby");
+  const eventRows = events.length
     ? [
         new TableRow({
           tableHeader: true,
           children: [cell("الخطوة", true, true), cell("الحالة", true, true), cell("الرسالة", true, true), cell("الزمن (ث)", true, true)],
         }),
-        ...(result.events ?? []).map(
+        ...events.map(
           (e) =>
             new TableRow({
               children: [cell(e.step), cell(e.status), cell(e.messageAr.slice(0, 140)), cell((e.ms / 1000).toFixed(1))],
@@ -378,7 +380,7 @@ export async function buildExplorationDocx(opts: { result: AnalysisResult; code:
                 p("يشمل الجدول الآبار والسدود، المحاجر والمناجم، منشآت وشركات الطاقة، المواقع والمدن الأثرية، والكهوف والأنفاق."),
                 new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, alignment: AlignmentType.CENTER, rows: nearbyRows }),
               ]
-            : [h("المنشآت والمواقع المحيطة"), p(result.nearbyError ? `تعذّر جلب البيانات: ${result.nearbyError}` : "لم تُرصد منشآت أو مواقع مسجّلة ضمن نطاق البحث.")]),
+            : []),
           h("التوصيات الفنية"),
           ...result.recommendationsAr.map((r) => p(`• ${r}`)),
           h("كتالوج طبقات الخريطة المستخدمة"),
@@ -388,13 +390,14 @@ export async function buildExplorationDocx(opts: { result: AnalysisResult; code:
           h("مصادر البيانات"),
 
 
-          ...result.sources.map((s) => p(`• ${s.name} — ${s.status === "ok" ? "متاح" : "غير متاح"}${s.detail ? ` (${s.detail})` : ""}`)),
+          ...result.sources.filter((s) => !/overpass/i.test(s.name)).map((s) => p(`• ${s.name} — ${s.status === "ok" ? "متاح" : "غير متاح"}${s.detail ? ` (${s.detail})` : ""}`)),
           ...(eventRows.length
             ? [h("سجل أحداث المعالجة"), new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, alignment: AlignmentType.CENTER, rows: eventRows })]
             : []),
           h("عن المنصة"),
           p(`${APP_NAME} — ${APP_URL}`, true),
-          p("© 2026 المهندس. كنعان الصالحي"),
+          p(COPYRIGHT_LINE),
+          p(DEVELOPER_LINE),
         ],
       },
     ],
@@ -533,18 +536,16 @@ export async function buildExplorationXlsx(opts: { result: AnalysisResult; code:
   linkRowX(["مركز الاستكشاف", `${result.latitude}, ${result.longitude}`, `نصف القطر ${result.radiusKm} كم`], result.latitude, result.longitude);
   ws.addRow([]);
 
-  section("المنشآت والمواقع داخل نطاق الاستكشاف والقريبة منه");
-  dataRow(["الفئة", "الاسم", "النوع / الإحداثيات", "المسافة / الموقع"], true);
   if ((result.nearby ?? []).length) {
+    section("المنشآت والمواقع داخل نطاق الاستكشاف والقريبة منه");
+    dataRow(["الفئة", "الاسم", "النوع / الإحداثيات", "المسافة / الموقع"], true);
     for (const g of NEARBY_GROUPS_AR) {
       for (const f of (result.nearby ?? []).filter((x) => x.category === g.key).slice(0, 30)) {
         dataRow([g.ar, f.name, `${f.kindAr} — ${f.latitude}, ${f.longitude}`, `${f.distanceKm} كم · ${f.inArea ? "داخل النطاق" : "قريب من الموقع"}`]);
       }
     }
-  } else {
-    dataRow(["—", result.nearbyError ? `تعذّر جلب البيانات: ${result.nearbyError}` : "لا توجد منشآت مسجّلة ضمن نطاق البحث", "—", "—"]);
+    ws.addRow([]);
   }
-  ws.addRow([]);
 
   section("التوصيات الفنية");
   for (const r of result.recommendationsAr) {
@@ -572,11 +573,11 @@ export async function buildExplorationXlsx(opts: { result: AnalysisResult; code:
 
   section("مصادر البيانات وسجل الأحداث");
   dataRow(["المصدر", "الحالة", "التفاصيل", "—"], true);
-  for (const s of result.sources) dataRow([s.name, s.status === "ok" ? "متاح" : "غير متاح", (s.detail ?? "—").slice(0, 180), "—"]);
-  for (const e of result.events ?? []) dataRow([e.step, e.status, e.messageAr.slice(0, 180), `${(e.ms / 1000).toFixed(1)} ث`]);
+  for (const s of result.sources.filter((x) => !/overpass/i.test(x.name))) dataRow([s.name, s.status === "ok" ? "متاح" : "غير متاح", (s.detail ?? "—").slice(0, 180), "—"]);
+  for (const e of (result.events ?? []).filter((x) => x.step !== "nearby")) dataRow([e.step, e.status, e.messageAr.slice(0, 180), `${(e.ms / 1000).toFixed(1)} ث`]);
 
   ws.addRow([]);
-  const foot = ws.addRow([`© 2026 المهندس. كنعان الصالحي — ${APP_NAME}`]);
+  const foot = ws.addRow([`${COPYRIGHT_LINE} — ${DEVELOPER_LINE} — ${APP_NAME}`]);
   ws.mergeCells(foot.number, 1, foot.number, 4);
   fill(foot.number, 1, 4, SKY_SOFT);
   ws.getCell(foot.number, 1).font = { bold: true, color: { argb: `FF${SKY_DEEP}` } };

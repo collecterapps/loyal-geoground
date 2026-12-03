@@ -32,6 +32,18 @@ export async function cached<T>(key: string, ttlMs: number, run: () => Promise<T
 }
 
 const RETRYABLE = /(429|rate limit|request limit|limit exceeded|too many requests|timeout|abort|503|502|504)/i;
+const DAILY_QUOTA = /(daily api request limit|daily limit|quota exceeded|skipped until)/i;
+/** Open-Meteo shares one daily quota across its APIs; once exhausted, skip it for an hour instead of waiting on retries. */
+let openMeteoBlockedUntil = 0;
+
+/** Short, readable reason for a provider failure (no raw JSON bodies in the UI). */
+export function shortReason(msg: string): string {
+  if (DAILY_QUOTA.test(msg) || /429|too many requests|rate limit/i.test(msg)) return "request limit reached";
+  if (/timeout|abort/i.test(msg)) return "no response (timeout)";
+  if (/50[234]/.test(msg)) return "service temporarily unavailable";
+  if (/incomplete|null/i.test(msg)) return "no coverage at this location";
+  return msg.replace(/\{.*$/, "").trim().slice(0, 60) || "unavailable";
+}
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Exponential backoff with jitter, only for throttling / transient errors. */
@@ -43,7 +55,7 @@ export async function withRetry<T>(label: string, run: () => Promise<T>, attempt
     } catch (e) {
       last = e;
       const msg = (e as Error).message ?? String(e);
-      if (i === attempts - 1 || !RETRYABLE.test(msg)) break;
+      if (i === attempts - 1 || !RETRYABLE.test(msg) || DAILY_QUOTA.test(msg)) break;
       await sleep(Math.round(baseMs * 2 ** i * (0.75 + Math.random() * 0.5)));
     }
   }
@@ -52,10 +64,18 @@ export async function withRetry<T>(label: string, run: () => Promise<T>, attempt
 
 async function jsonFetch<T>(url: string, init?: RequestInit, timeoutMs = 20000): Promise<T> {
   const ctrl = new AbortController();
+  const isOpenMeteo = url.includes("open-meteo.com");
+  if (isOpenMeteo && Date.now() < openMeteoBlockedUntil) {
+    throw new Error("Open-Meteo daily limit — skipped until quota resets");
+  }
   const t = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const res = await fetch(url, { ...init, signal: ctrl.signal });
-    if (!res.ok) throw new Error(`${res.status} ${await res.text().then((x) => x.slice(0, 200))}`);
+    if (!res.ok) {
+      const body = await res.text().then((x) => x.slice(0, 200));
+      if (isOpenMeteo && res.status === 429 && DAILY_QUOTA.test(body)) openMeteoBlockedUntil = Date.now() + 3600_000;
+      throw new Error(`${res.status} ${body}`);
+    }
     return (await res.json()) as T;
   } finally {
     clearTimeout(t);
@@ -97,7 +117,10 @@ async function demOpenTopoData(pts: [number, number][], dataset: string): Promis
       undefined,
       25000,
     );
-    for (const x of r.results) out.push(typeof x.elevation === "number" ? x.elevation : 0);
+    for (const x of r.results) {
+      if (typeof x.elevation !== "number") throw new Error("incomplete grid (null samples)");
+      out.push(x.elevation);
+    }
     if (i + 100 < pts.length) await new Promise((r2) => setTimeout(r2, 1100)); // 1 req/s policy
   }
   if (!out.length) throw new Error("empty opentopodata payload");
@@ -115,17 +138,21 @@ async function demOpenElevation(pts: [number, number][]): Promise<number[]> {
     30000,
   );
   if (!r.results?.length) throw new Error("empty open-elevation payload");
+  if (r.results.some((x) => typeof x.elevation !== "number")) throw new Error("incomplete grid (null samples)");
   return r.results.map((x) => x.elevation);
 }
 
 export type DemSourceName = "Copernicus DEM (Open-Meteo)" | "SRTM 90m (OpenTopoData)" | "ASTER GDEM (OpenTopoData)" | "Open-Elevation (SRTM)";
 
-export async function fetchDem(
-  lat: number,
-  lon: number,
-  radiusKm: number,
-  n = 9,
-): Promise<DemGrid & { source: DemSourceName; fallbacks: string[] }> {
+export type DemResult = DemGrid & {
+  source: DemSourceName;
+  fallbacks: string[];
+  /** Radius actually covered by measurements; smaller than requested when every source failed at full size. */
+  radiusKm: number;
+  reducedFromKm?: number | undefined;
+};
+
+function demGridPoints(lat: number, lon: number, radiusKm: number, n: number) {
   const dLat = radiusKm / 111;
   const dLon = radiusKm / (111 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
   const lats: number[] = [];
@@ -136,28 +163,47 @@ export async function fetchDem(
   }
   const pts: [number, number][] = [];
   for (const la of lats) for (const lo of lons) pts.push([la, lo]);
+  return { lats, lons, pts };
+}
 
+async function demAttempt(lat: number, lon: number, radiusKm: number, n: number, fallbacks: string[]) {
+  const { lats, lons, pts } = demGridPoints(lat, lon, radiusKm, n);
   const providers: { name: DemSourceName; run: () => Promise<number[]> }[] = [
     { name: "Copernicus DEM (Open-Meteo)", run: () => demOpenMeteo(pts) },
     { name: "SRTM 90m (OpenTopoData)", run: () => demOpenTopoData(pts, "srtm90m") },
     { name: "ASTER GDEM (OpenTopoData)", run: () => demOpenTopoData(pts, "aster30m") },
     { name: "Open-Elevation (SRTM)", run: () => demOpenElevation(pts) },
   ];
+  for (const p of providers) {
+    try {
+      const z = await withRetry(p.name, p.run, 3, 1200);
+      if (z.length !== pts.length || z.every((v) => v === z[0])) throw new Error("degenerate elevation grid");
+      return { n, spacingM: ((2 * radiusKm) / (n - 1)) * 1000, lats, lons, z, source: p.name };
+    } catch (e) {
+      const reason = shortReason((e as Error).message);
+      const tag = `${p.name} (${reason})`;
+      if (!fallbacks.includes(tag)) fallbacks.push(tag);
+    }
+  }
+  return null;
+}
 
+/**
+ * Elevation grid from real measurements only. Tries every open source at the
+ * requested radius, then retries with half the radius (fewer, closer samples).
+ * Missing samples are never filled with invented values.
+ */
+export async function fetchDem(lat: number, lon: number, radiusKm: number, n = 9): Promise<DemResult> {
   const cacheKey = `dem:${lat.toFixed(4)},${lon.toFixed(4)},${radiusKm},${n}`;
   return cached(cacheKey, 24 * 3600_000, async () => {
     const fallbacks: string[] = [];
-    for (const p of providers) {
-      try {
-        // Throttled providers (daily request limits) get an exponential backoff.
-        const z = await withRetry(p.name, p.run, 3, 1200);
-        if (z.length !== pts.length || z.every((v) => v === z[0])) {
-          throw new Error("degenerate elevation grid");
-        }
-        return { n, spacingM: ((2 * radiusKm) / (n - 1)) * 1000, lats, lons, z, source: p.name, fallbacks };
-      } catch (e) {
-        fallbacks.push(`${p.name}: ${(e as Error).message.slice(0, 90)}`);
-      }
+    const full = await demAttempt(lat, lon, radiusKm, n, fallbacks);
+    if (full) return { ...full, fallbacks, radiusKm };
+    let r = radiusKm;
+    for (let step = 0; step < 2 && r > 0.5; step++) {
+      r = Math.max(0.5, Math.round((r / 2) * 10) / 10);
+      const small = await demAttempt(lat, lon, r, 7, fallbacks);
+      if (small) return { ...small, fallbacks, radiusKm: r, reducedFromKm: radiusKm };
     }
     throw new Error(fallbacks.join(" | "));
   });
@@ -245,6 +291,8 @@ export type ClimateMetrics = {
 };
 
 export type ClimateOutcome = { metrics: ClimateMetrics; source: string; fallbacks: string[] };
+/** Climate indicator keys; excluded from scoring when no climate source answered. */
+const CLIMATE_KEYS = new Set(["recharge", "soilMoisture", "aridity", "soilTemp", "dryness", "thermalContrast"]);
 
 /**
  * Climate / hydrology with retry, caching and a live-forecast fallback so a
@@ -253,20 +301,20 @@ export type ClimateOutcome = { metrics: ClimateMetrics; source: string; fallback
 export async function fetchClimateResilient(lat: number, lon: number): Promise<ClimateOutcome> {
   return cached(`clim:${lat.toFixed(3)},${lon.toFixed(3)}`, 6 * 3600_000, async () => {
     const fallbacks: string[] = [];
-    try {
-      const metrics = await withRetry("ERA5 archive", () => fetchClimate(lat, lon), 3, 800);
-      return { metrics, source: "ERA5-Land reanalysis (Open-Meteo archive)", fallbacks };
-    } catch (e) {
-      fallbacks.push(`ERA5 archive: ${(e as Error).message.slice(0, 110)}`);
+    const chain: { name: string; label: string; run: () => Promise<ClimateMetrics> }[] = [
+      { name: "ERA5-Land reanalysis (Open-Meteo archive)", label: "Open-Meteo archive", run: () => fetchClimate(lat, lon) },
+      { name: "NASA POWER daily climatology (12 months)", label: "NASA POWER", run: () => fetchClimateNasaPower(lat, lon) },
+      { name: "Open-Meteo forecast reanalysis (92-day window)", label: "Open-Meteo forecast", run: () => fetchClimateForecast(lat, lon) },
+    ];
+    for (const c of chain) {
+      try {
+        const metrics = await withRetry(c.label, c.run, 2, 800);
+        return { metrics, source: c.name, fallbacks };
+      } catch (e) {
+        fallbacks.push(`${c.label} (${shortReason((e as Error).message)})`);
+      }
     }
-    try {
-      const metrics = await withRetry("Open-Meteo forecast (92d)", () => fetchClimateForecast(lat, lon), 2, 800);
-      return { metrics, source: "Open-Meteo forecast reanalysis (92-day window)", fallbacks };
-    } catch (e) {
-      fallbacks.push(`forecast API: ${(e as Error).message.slice(0, 110)}`);
-    }
-    const metrics = await withRetry("NASA POWER", () => fetchClimateNasaPower(lat, lon), 2, 800);
-    return { metrics, source: "NASA POWER daily climatology", fallbacks };
+    throw new Error(fallbacks.join(" | "));
   });
 }
 
@@ -683,10 +731,13 @@ function buildTargets(
 export function score(
   tool: ToolType,
   terrain: TerrainMetrics,
-  climate: ClimateMetrics,
+  climateIn: ClimateMetrics | null,
   spec: SpectralMetrics,
 ): { potential: number; indicators: Indicator[] } {
-  const list: Indicator[] = [];
+  let list: Indicator[] = [];
+  const climate: ClimateMetrics = climateIn ?? {
+    annualPrecipMm: NaN, rainyDays: NaN, tempMeanC: NaN, diurnalRangeC: NaN, soilMoistureMean: NaN, soilTempMeanC: NaN, aridityIndex: NaN,
+  };
 
   if (tool === "groundwater") {
     list.push(
@@ -772,6 +823,7 @@ export function score(
     }
   }
 
+  if (!climateIn) list = list.filter((i) => !CLIMATE_KEYS.has(i.key));
   const wSum = list.reduce((s, i) => s + i.weight, 0) || 1;
   const potential = Math.round((list.reduce((s, i) => s + i.weight * i.score, 0) / wSum) * 100);
   return { potential, indicators: list };
@@ -798,8 +850,13 @@ const TOOL_EN: Record<ToolType, string> = {
   leaks: "underground leaks",
 };
 
-function depthEstimate(tool: ToolType, terrain: TerrainMetrics, climate: ClimateMetrics): [number, number] {
+function depthEstimate(tool: ToolType, terrain: TerrainMetrics, climate: ClimateMetrics | null): [number, number] {
   if (tool === "groundwater") {
+    if (!climate) {
+      // Without recharge data the range is widened instead of guessing a rainfall value.
+      const b = 40 + terrain.slopeMeanDeg * 3;
+      return [Math.round(b * 0.7), Math.round((b + 90) * 1.45)];
+    }
     const base = 40 + (1 - clamp01(climate.aridityIndex / 0.5)) * 90 + terrain.slopeMeanDeg * 3;
     return [Math.round(base * 0.7), Math.round(base * 1.45)];
   }
@@ -822,80 +879,76 @@ export async function runSurvey(params: {
   const t0 = Date.now();
   const ev = (
     step: string,
-    status: "queued" | "running" | "done" | "fallback" | "failed",
+    status: "queued" | "running" | "done" | "fallback" | "skipped" | "failed",
     messageAr: string,
     messageEn: string,
   ) => events.push({ step, status, messageAr, messageEn, at: new Date().toISOString(), ms: Date.now() - t0 });
 
-  for (const s of ["dem", "climate", "spectral", "nearby", "indices", "targets"]) {
+  for (const s of ["dem", "climate", "spectral", "indices", "targets"]) {
     ev(s, "queued", "في قائمة الانتظار", "Queued");
   }
   ev("dem", "running", "جارٍ جلب نموذج الارتفاع الرقمي", "Fetching digital elevation model");
   ev("climate", "running", "جارٍ التحليل المناخي والهيدرولوجي", "Running climate & hydrology analysis");
   ev("spectral", "running", "جارٍ معالجة مرئيات Sentinel-2", "Processing Sentinel-2 imagery");
 
-  ev("nearby", "running", "جارٍ جلب المنشآت والمواقع المحيطة", "Fetching nearby assets & sites");
-
-  const { fetchNearby } = await import("./nearby.server");
-  const [demRes, climRes, specRes, nearRes] = await Promise.allSettled([
+  const [demRes, climRes, specRes] = await Promise.allSettled([
     fetchDem(latitude, longitude, radiusKm),
     fetchClimateResilient(latitude, longitude),
     fetchSpectralResilient(latitude, longitude, radiusKm),
-    fetchNearby(latitude, longitude, radiusKm),
   ]);
 
-
   if (demRes.status !== "fulfilled") {
-    ev("dem", "failed", "تعذّر جلب نموذج الارتفاع من كل المصادر", "Elevation model unavailable from all providers");
+    ev("dem", "failed", "تعذّر جلب نموذج الارتفاع من كل المصادر حتى بعد تقليل نصف القطر", "Elevation model unavailable from all providers, even at a reduced radius");
     throw new Error(
-      "تعذّر جلب نموذج الارتفاع الرقمي من جميع المصادر البديلة / Elevation model unavailable from all fallback providers: " +
-        String((demRes.reason as Error)?.message ?? demRes.reason).slice(0, 300),
+      "تعذّر جلب نموذج الارتفاع الرقمي من جميع المصادر المفتوحة حتى بعد تقليل نصف القطر؛ لم تُستبدل القياسات بقيم مختلقة. أعد المحاولة لاحقاً. / " +
+        "Elevation model unavailable from every open source, even at a reduced radius; no values were invented. Try again later. (" +
+        String((demRes.reason as Error)?.message ?? demRes.reason).slice(0, 220) +
+        ")",
     );
   }
   const dem = demRes.value;
+  const demNoteAr =
+    (dem.fallbacks.length ? ` · بعد تعذّر: ${dem.fallbacks.join("، ")}` : "") +
+    (dem.reducedFromKm ? ` · تم تقليل نصف القطر من ${dem.reducedFromKm} إلى ${dem.radiusKm} كم لتعذّر المصادر بالحجم الكامل` : "");
+  const demNoteEn =
+    (dem.fallbacks.length ? ` · after: ${dem.fallbacks.join(", ")}` : "") +
+    (dem.reducedFromKm ? ` · radius reduced from ${dem.reducedFromKm} to ${dem.radiusKm} km because sources failed at full size` : "");
   sources.push({
     name: `${dem.source} — elevation grid`,
     status: "ok",
-    detail:
-      `${dem.n}×${dem.n} samples` +
-      (dem.fallbacks.length ? ` · fallback used after: ${dem.fallbacks.join(" | ").slice(0, 200)}` : ""),
+    detail: `${dem.n}×${dem.n} samples · ${dem.radiusKm} km` + demNoteEn.slice(0, 220),
   });
   ev(
     "dem",
-    dem.fallbacks.length ? "fallback" : "done",
-    `${dem.source} — شبكة ${dem.n}×${dem.n}` + (dem.fallbacks.length ? ` (بعد تعذّر: ${dem.fallbacks.join(" | ").slice(0, 160)})` : ""),
-    `${dem.source} — ${dem.n}×${dem.n} grid` + (dem.fallbacks.length ? ` (after: ${dem.fallbacks.join(" | ").slice(0, 160)})` : ""),
+    dem.fallbacks.length || dem.reducedFromKm ? "fallback" : "done",
+    `${dem.source} — شبكة ${dem.n}×${dem.n}` + demNoteAr,
+    `${dem.source} — ${dem.n}×${dem.n} grid` + demNoteEn,
   );
 
   const terrain = analyzeTerrain(dem);
 
   const climOk = climRes.status === "fulfilled";
-  const climate: ClimateMetrics = climOk
-    ? climRes.value.metrics
-    : {
-        annualPrecipMm: 0,
-        rainyDays: 0,
-        tempMeanC: 0,
-        diurnalRangeC: 0,
-        soilMoistureMean: 0,
-        soilTempMeanC: 0,
-        aridityIndex: 0,
-      };
+  // No climate source answered: climate indicators are excluded, never replaced with invented values.
+  const climate: ClimateMetrics | null = climOk ? climRes.value.metrics : null;
   const climFallbacks = climOk ? climRes.value.fallbacks : [];
   sources.push({
-    name: climOk ? climRes.value.source : "ERA5-Land reanalysis (rainfall, soil moisture, soil temperature)",
+    name: climOk ? climRes.value.source : "Climate reanalysis (Open-Meteo archive / NASA POWER)",
     status: climOk ? "ok" : "unavailable",
     detail: climOk
       ? climFallbacks.length
-        ? `fallback used after: ${climFallbacks.join(" | ").slice(0, 180)}`
+        ? `after: ${climFallbacks.join(", ")}`
         : "12-month window"
-      : String((climRes as PromiseRejectedResult).reason).slice(0, 160),
+      : "excluded from this survey — no open source answered",
   });
   ev(
     "climate",
-    climOk ? (climFallbacks.length ? "fallback" : "done") : "failed",
-    climOk ? `المصدر: ${climRes.value.source}` : `تعذّر التحليل المناخي: ${String((climRes as PromiseRejectedResult).reason).slice(0, 150)}`,
-    climOk ? `Source: ${climRes.value.source}` : `Climate analysis failed: ${String((climRes as PromiseRejectedResult).reason).slice(0, 150)}`,
+    climOk ? (climFallbacks.length ? "fallback" : "done") : "skipped",
+    climOk
+      ? `المصدر: ${climRes.value.source}` + (climFallbacks.length ? ` (بعد تعذّر: ${climFallbacks.join("، ")})` : "")
+      : "لم تتوفر بيانات مناخية من المصادر المفتوحة الآن؛ استُبعدت مؤشرات المناخ واعتمد التحليل على التضاريس والطيف.",
+    climOk
+      ? `Source: ${climRes.value.source}` + (climFallbacks.length ? ` (after: ${climFallbacks.join(", ")})` : "")
+      : "No open climate source answered right now; climate indicators were excluded and the analysis used terrain and spectral data.",
   );
 
   const spec: SpectralMetrics & { fallbacks?: string[] } =
@@ -906,39 +959,19 @@ export async function runSurvey(params: {
     status: spec.available ? "ok" : "unavailable",
     detail: spec.available
       ? `band ratios & indices${spec.sceneDate ? ` · scene ${spec.sceneDate}` : ""}` +
-        (specFallbacks.length ? ` · fallback used after: ${specFallbacks.join(" | ").slice(0, 160)}` : "")
-      : [spec.detail, ...specFallbacks].filter(Boolean).join(" | ").slice(0, 200),
+        (specFallbacks.length ? ` · fallback used after: ${specFallbacks.map(shortReason).join(", ").slice(0, 160)}` : "")
+      : "excluded from this survey — no usable scene",
   });
   ev(
     "spectral",
-    spec.available ? (specFallbacks.length ? "fallback" : "done") : "failed",
+    spec.available ? (specFallbacks.length ? "fallback" : "done") : "skipped",
     spec.available
       ? `تم استخراج النسب الطيفية (${spec.source ?? "Sentinel-2"})` + (specFallbacks.length ? " — عبر المسار البديل بدون مفاتيح" : "")
-      : `تعذّرت المعالجة الطيفية: ${[spec.detail, ...specFallbacks].filter(Boolean).join(" | ")}`.slice(0, 220),
+      : "لم تتوفر مشهد Sentinel-2 صالح لهذه الفترة (سحب أو تغطية الأرشيف)؛ استُبعدت المؤشرات الطيفية.",
     spec.available
       ? `Spectral indices extracted (${spec.source ?? "Sentinel-2"})` + (specFallbacks.length ? " — via keyless fallback" : "")
-      : `Spectral processing unavailable: ${[spec.detail, ...specFallbacks].filter(Boolean).join(" | ")}`.slice(0, 220),
+      : "No usable Sentinel-2 scene for this window (clouds or archive coverage); spectral indicators were excluded.",
   );
-
-  const nearby = nearRes.status === "fulfilled" ? nearRes.value.features : [];
-  const nearbyError =
-    nearRes.status === "fulfilled"
-      ? nearRes.value.error
-      : String((nearRes as PromiseRejectedResult).reason).slice(0, 160);
-  sources.push({
-    name: "OpenStreetMap Overpass — wells, dams, quarries, mines, energy operators, heritage sites, caves",
-    status: nearbyError ? "unavailable" : "ok",
-    detail: nearbyError ?? `${nearby.length} features within ${Math.min(40, Math.max(radiusKm * 3, radiusKm + 5))} km`,
-  });
-  ev(
-    "nearby",
-    nearbyError ? "failed" : "done",
-    nearbyError ? `تعذّر جلب المواقع المحيطة: ${nearbyError}` : `تم رصد ${nearby.length} موقعاً ومنشأة محيطة`,
-    nearbyError ? `Nearby lookup failed: ${nearbyError}` : `${nearby.length} nearby assets & sites detected`,
-  );
-
-
-
 
   const { potential, indicators } = score(tool, terrain, climate, spec);
   const targets: TargetZone[] = buildTargets(dem, terrain, tool);
@@ -955,7 +988,7 @@ export async function runSurvey(params: {
       clamp01(
         0.45 +
           (spec.available ? 0.3 : 0) +
-          (climRes.status === "fulfilled" ? 0.15 : 0) +
+          (climate ? 0.15 : 0) +
           0.1 * clamp01(indicators.length / 8),
       ),
   );
@@ -968,7 +1001,10 @@ export async function runSurvey(params: {
     `كثافة التصدعات ${(terrain.lineamentDensity * 100).toFixed(0)}%، ومؤشر الرطوبة الطبوغرافي ${terrain.twi}. ` +
     (spec.available
       ? `المعالجة الطيفية لـ Sentinel-2 أعطت NDVI=${spec.ndvi}، NDWI=${spec.ndwi}، نسبة أكاسيد الحديد=${spec.ironOxide}.`
-      : `تعذّر جلب المرئيات الطيفية لهذه الفترة، واعتمد التحليل على نموذج الارتفاع الرقمي وبيانات إعادة التحليل المناخي.`);
+      : climate
+        ? `لم يتوفر مشهد طيفي صالح لهذه الفترة، واعتمد التحليل على نموذج الارتفاع الرقمي وبيانات إعادة التحليل المناخي.`
+        : `اعتمد التحليل على نموذج الارتفاع الرقمي فقط لعدم توفر مشهد طيفي أو بيانات مناخية في هذه الفترة.`) +
+    (dem.reducedFromKm ? ` غُطي نطاق ${dem.radiusKm} كم فقط بدلاً من ${dem.reducedFromKm} كم لتعذّر مصادر الارتفاع بالحجم الكامل.` : "");
 
   const summaryEn =
     `The ${radiusKm} km satellite survey around (${latitude.toFixed(5)}, ${longitude.toFixed(5)}) indicates ${band[1]} potential ` +
@@ -976,13 +1012,16 @@ export async function runSurvey(params: {
     `lineament density ${(terrain.lineamentDensity * 100).toFixed(0)}%, TWI ${terrain.twi}. ` +
     (spec.available
       ? `Sentinel-2 spectral processing returned NDVI=${spec.ndvi}, NDWI=${spec.ndwi}, iron-oxide ratio=${spec.ironOxide}.`
-      : `Spectral imagery could not be retrieved for this window; the analysis relies on the DEM and climate reanalysis layers.`);
+      : climate
+        ? `No usable spectral scene for this window; the analysis relies on the DEM and climate reanalysis layers.`
+        : `The analysis relies on the DEM only because no spectral scene or climate data was available for this window.`) +
+    (dem.reducedFromKm ? ` Only ${dem.radiusKm} km was covered instead of ${dem.reducedFromKm} km because elevation sources failed at full size.` : "");
 
   const overlay = [
     { nameAr: "طبقة التضاريس والانحدار", nameEn: "Terrain & slope layer", value: `${terrain.slopeMeanDeg}° / ${terrain.flatnessRatio * 100}% flat` },
     { nameAr: "طبقة الصدوع والكسور", nameEn: "Fault & fracture layer", value: `${(terrain.lineamentDensity * 100).toFixed(0)}%` },
     { nameAr: "طبقة شبكة التصريف والرطوبة", nameEn: "Drainage & wetness layer", value: `TWI ${terrain.twi}` },
-    { nameAr: "الطبقة المناخية/الهيدرولوجية", nameEn: "Climatic / hydrological layer", value: `${climate.annualPrecipMm} mm • ${climate.rainyDays} d` },
+    { nameAr: "الطبقة المناخية/الهيدرولوجية", nameEn: "Climatic / hydrological layer", value: climate ? `${climate.annualPrecipMm} mm • ${climate.rainyDays} d` : "—" },
     {
       nameAr: "الطبقة الطيفية (Sentinel-2)",
       nameEn: "Spectral layer (Sentinel-2)",
@@ -1051,11 +1090,9 @@ export async function runSurvey(params: {
     recommendationsAr: recAr,
     recommendationsEn: recEn,
     sources,
-    nearby,
-    nearbyError,
     raw: {
       terrain,
-      climate,
+      climate: climate ?? {},
       spectral: { ...spec, fallbacks: specFallbacks.join(" | ") || undefined },
       dem: { n: dem.n, spacingM: dem.spacingM },
     },

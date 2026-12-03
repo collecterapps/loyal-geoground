@@ -12,6 +12,7 @@ import { useI18n, useT } from "@/lib/i18n";
 import { LogoMark } from "@/components/brand/Logo";
 import { AuthProgress, idleProgress, type AuthProgressState } from "@/components/auth/AuthProgress";
 import { ArrowLeft, ArrowRight } from "lucide-react";
+import { Credit } from "@/components/Credit";
 
 
 export const Route = createFileRoute("/auth")({
@@ -317,7 +318,7 @@ function AuthPage() {
           </CardContent>
         </Card>
 
-        <p className="mt-6 text-center text-xs text-muted-foreground">© 2026 {t("developer")}</p>
+        <Credit className="mt-6 text-center" />
       </div>
     </div>
   );

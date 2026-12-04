@@ -1,4 +1,6 @@
 # Roadmap
+- [x] December 3: new two-line credit; remove nearby-sites step and its failure text; climate/DEM fallbacks without invented values
+- [ ] December 4: give the user the project's GitHub code link
 - [ ] November 7: fix remaining build errors; accelerate contour/hillshade/daily/LST layers; improve map labels; bottom map controls for true terrain exaggeration, rotation, PNG/KML/GeoJSON; verify downloads and responsive maps
 - [ ] November 6: single-line admin tabs; safe Sentinel key save/update and validation; Sentinel-2 image search, private archive, downloads and DEM display
 - [ ] Uploaded November requests: fix team messaging/files and malformed-result navigation errors; contain long text across screens

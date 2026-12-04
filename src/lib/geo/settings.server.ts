@@ -60,6 +60,7 @@ export async function requestSentinelToken(creds: SentinelCreds): Promise<{ toke
       const res = await fetch(host.token, {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },
+        signal: AbortSignal.timeout(15000),
         body: new URLSearchParams({
           grant_type: "client_credentials",
           client_id: creds.clientId,
@@ -74,9 +75,9 @@ export async function requestSentinelToken(creds: SentinelCreds): Promise<{ toke
         continue;
       }
       lastStatus = res.status;
-      lastError = `${host.name}: HTTP ${res.status} ${text.slice(0, 140)}`;
+      lastError = `${host.name}: HTTP ${res.status} — credential verification rejected`;
     } catch (e) {
-      lastError = `${host.name}: ${(e as Error).message.slice(0, 120)}`;
+      lastError = `${host.name}: token service unavailable`;
     }
   }
   return { error: lastError, status: lastStatus };
@@ -96,14 +97,14 @@ export async function verifySentinelKeys(): Promise<SentinelStatus> {
       checkedAt,
     };
   }
-  const masked = creds.clientId.slice(0, 6) + "••••" + creds.clientId.slice(-4);
+
   const res = await requestSentinelToken(creds);
   if ("token" in res) {
     return {
       configured: true,
       valid: true,
       origin: creds.origin,
-      clientIdMasked: masked,
+      clientIdMasked: null,
       message: `Credentials valid — authenticated against ${res.host}.`,
       messageAr: `المفاتيح صالحة — تم التحقق بنجاح عبر ${res.host}.`,
       checkedAt,
@@ -114,7 +115,7 @@ export async function verifySentinelKeys(): Promise<SentinelStatus> {
     configured: true,
     valid: false,
     origin: creds.origin,
-    clientIdMasked: masked,
+    clientIdMasked: null,
     httpStatus: res.status,
     message: res.error.slice(0, 220),
     messageAr: expired

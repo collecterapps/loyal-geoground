@@ -1,4 +1,6 @@
 # Roadmap
+- [ ] December 4: validate Sentinel credentials; correct real-data DEM/climate/spectral scoring and confidence; survey-specific charts and measured 3D terrain; embed charts/map images in DOCX/XLSX; close layers on selection and activate image options
+- [ ] December 4: field calibration, DTI and high-resolution orthomosaics — awaiting original survey datasets
 - [x] December 3: new two-line credit; remove nearby-sites step and its failure text; climate/DEM fallbacks without invented values
 - [ ] December 4: give the user the project's GitHub code link
 - [ ] November 7: fix remaining build errors; accelerate contour/hillshade/daily/LST layers; improve map labels; bottom map controls for true terrain exaggeration, rotation, PNG/KML/GeoJSON; verify downloads and responsive maps

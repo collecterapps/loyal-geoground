@@ -7,6 +7,9 @@ import { MAP_LAYERS, LABELS_LAYER, gibsDate, type BaseKey } from "@/lib/map-laye
 import { saveMapBlob, surveyGeoJSON, surveyKML, type SurveyPoint } from "@/lib/map-export";
 import { MapToolbar } from "./MapToolbar";
 
+// MapLibre paint properties need plain hex colours (theme tokens use oklch, which it cannot parse).
+const MAP_COLORS = { background: "#0b1d2a", primary: "#0ea5e9", halo: "#ffffff", label: "#0f172a" } as const;
+
 export default function SurveyMap({ lat, lon, radiusKm, points = [], onPick, height = 420, ar = true, showTools = true, initialTerrain = false, name = "Loyal GeoGround", zoom }: {
   lat: number; lon: number; radiusKm: number; points?: SurveyPoint[]; onPick?: (lat: number, lon: number) => void;
   height?: number | string; ar?: boolean; showTools?: boolean; initialTerrain?: boolean; name?: string; zoom?: number;
@@ -36,8 +39,7 @@ export default function SurveyMap({ lat, lon, radiusKm, points = [], onPick, hei
     void import("maplibre-gl").then(ml => {
       if (disposed || !container.current) return;
       ml.setMaxParallelImageRequests(12);
-      const css = getComputedStyle(container.current);
-      const color = (key: string) => css.getPropertyValue(`--map-${key}`).trim();
+      const color = (key: keyof typeof MAP_COLORS) => MAP_COLORS[key];
       const input = initial.current;
       const m = new ml.Map({
         container: container.current,
@@ -57,7 +59,7 @@ export default function SurveyMap({ lat, lon, radiusKm, points = [], onPick, hei
         if (disposed) return;
         m.addSource("survey", { type: "geojson", data: surveyGeoJSON(input) });
         m.addLayer({ id: "survey-area", type: "line", source: "survey", filter: ["==", ["geometry-type"], "Polygon"], paint: { "line-color": color("primary"), "line-width": 2.5 } });
-        m.addLayer({ id: "survey-points", type: "circle", source: "survey", filter: ["==", ["geometry-type"], "Point"], paint: { "circle-radius": 7, "circle-color": color("primary"), "circle-stroke-width": 2, "circle-stroke-color": color("halo") } });
+        m.addLayer({ id: "survey-points", type: "circle", source: "survey", filter: ["==", ["geometry-type"], "Point"], paint: { "circle-radius": 8, "circle-color": ["interpolate", ["linear"], ["coalesce", ["get", "score"], 0], 0, "#ef4444", 50, "#f59e0b", 70, "#22c55e"], "circle-stroke-width": 2, "circle-stroke-color": color("halo") } });
         m.addSource("center", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [input.lon, input.lat] } } });
         m.addLayer({ id: "center", type: "circle", source: "center", paint: { "circle-radius": 5, "circle-color": color("primary"), "circle-stroke-width": 2, "circle-stroke-color": color("halo") } });
         m.addLayer({ id: "point-labels", type: "symbol", source: "survey", filter: ["==", ["geometry-type"], "Point"], layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 14, "text-anchor": "bottom", "text-offset": [0, -0.8] }, paint: { "text-color": color("label"), "text-halo-color": color("halo"), "text-halo-width": 2 } });
@@ -119,9 +121,8 @@ export default function SurveyMap({ lat, lon, radiusKm, points = [], onPick, hei
     const m = map.current;
     if (!m || !ready) return;
     if (labels && !m.getSource("places")) {
-      const css = getComputedStyle(container.current ?? document.documentElement);
       m.addSource("places", { type: "vector", url: "https://tiles.openfreemap.org/planet", attribution: "© OpenStreetMap / OpenMapTiles" });
-      m.addLayer({ id: "place-labels", type: "symbol", source: "places", "source-layer": "place", layout: { "text-field": ["coalesce", ["get", ar ? "name:ar" : "name:en"], ["get", "name"]], "text-font": ["Noto Sans Regular"], "text-size": labelSize, "text-max-width": 9 }, paint: { "text-color": css.getPropertyValue("--map-label").trim(), "text-halo-color": css.getPropertyValue("--map-halo").trim(), "text-halo-width": 2 } });
+      m.addLayer({ id: "place-labels", type: "symbol", source: "places", "source-layer": "place", layout: { "text-field": ["coalesce", ["get", ar ? "name:ar" : "name:en"], ["get", "name"]], "text-font": ["Noto Sans Regular"], "text-size": labelSize, "text-max-width": 9 }, paint: { "text-color": MAP_COLORS.label, "text-halo-color": MAP_COLORS.halo, "text-halo-width": 2 } });
     }
     if (m.getLayer("place-labels")) {
       m.setLayoutProperty("place-labels", "visibility", labels ? "visible" : "none");

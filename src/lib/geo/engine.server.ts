@@ -982,8 +982,8 @@ export async function runSurvey(params: {
     recAr.push(`أخذ عينات صخرية سطحية من النقاط المرشحة وتحليلها بـ XRF.`, `تكثيف المسح المغناطيسي الجوي فوق نطاقات أكاسيد الحديد المرتفعة.`);
     recEn.push(`Collect surface rock samples at the candidate points and analyse with XRF.`, `Densify airborne magnetic survey over the high iron-oxide zones.`);
   } else if (tool === "energy") {
-    recAr.push(`تنفيذ مسح سيزمي ثنائي الأبعاد عبر محور الحوض المحدد.`, `النطاق المستهدف للخزان بين ${dMin} و ${dMax} متراً.`);
-    recEn.push(`Acquire a 2D seismic line across the identified basin axis.`, `Target reservoir window between ${dMin} and ${dMax} m.`);
+    recAr.push(`تنفيذ مسح سيزمي ثنائي الأبعاد عبر محور الحوض المحدد.`, `لا يمكن تحديد عمق الخزان من بيانات السطح؛ يلزم مسح سيزمي وآبار استكشافية.`);
+    recEn.push(`Acquire a 2D seismic line across the identified basin axis.`, `Reservoir depth cannot be determined from surface data; seismic and exploratory wells are required.`);
   } else if (tool === "caves") {
     recAr.push(
       `تنفيذ مسح ميكروجرافيتي (Microgravity) ورادار GPR بتردد 100–250 ميجاهرتز فوق النقاط المرشحة لتأكيد التجاويف.`,

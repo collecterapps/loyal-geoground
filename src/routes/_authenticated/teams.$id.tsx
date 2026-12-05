@@ -104,19 +104,28 @@ function TeamPage() {
     if (teamAdmin) void loadInvites();
   }, [teamAdmin]);
 
-  // Signed URLs for attachments
+  // Image previews are downloaded through the signed-in session (membership is checked on every
+  // fetch) and shown as in-memory object URLs, so no shareable link to a team file is ever issued.
   useEffect(() => {
-    const missing = msgs.flatMap((m) => m.attachment_path && !urls[m.attachment_path] ? [m.attachment_path] : []);
+    const missing = msgs.flatMap((m) =>
+      m.attachment_path && m.attachment_type?.startsWith("image/") && !urls[m.attachment_path] ? [m.attachment_path] : [],
+    );
     if (!missing.length) return;
-    supabase.storage
-      .from("team-files")
-      .createSignedUrls(missing, 3600)
-      .then(({ data }) => {
-        const next: Record<string, string> = {};
-        (data ?? []).forEach((d) => d.path && d.signedUrl && (next[d.path] = d.signedUrl));
-        setUrls((u) => ({ ...u, ...next }));
-      });
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
+    let cancelled = false;
+    void Promise.all(
+      missing.map(async (path) => {
+        const { data } = await supabase.storage.from("team-files").download(path);
+        return data ? ([path, URL.createObjectURL(data)] as const) : null;
+      }),
+    ).then((pairs) => {
+      const next: Record<string, string> = {};
+      pairs.forEach((p) => p && (next[p[0]] = p[1]));
+      if (cancelled) Object.values(next).forEach((u) => URL.revokeObjectURL(u));
+      else setUrls((u) => ({ ...u, ...next }));
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [msgs]);
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [msgs.length]);
@@ -189,7 +198,7 @@ function TeamPage() {
     await navigator.clipboard.writeText(link).catch(() => undefined);
     if (emailIt && email) {
       try {
-        await sendInviteEmail({ data: { teamId: id, email, link, teamName: team?.name ?? "" } });
+        await sendInviteEmail({ data: { inviteId: data.id, origin: window.location.origin } });
         toast.success(ar ? "تم إرسال الدعوة بالبريد ونسخ الرابط" : "Invite emailed and link copied");
       } catch {
         toast.warning(ar ? "تعذر الإرسال التلقائي، سيُفتح بريدك لإرسالها." : "Auto-send failed; opening your mail app.");
